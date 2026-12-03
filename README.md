@@ -8,7 +8,12 @@ If you do have real figures, the app can use them too. Put one on the back of yo
 
 ## Setup
 
-Download `Cemu_4_virtport.zip` and `VirtPort.apk` from the [Releases](../../releases) page.
+Download the two files:
+
+- [Cemu_4_virtport.zip](https://github.com/Jexxad/SkylandersVirtualPortal/releases/download/v2.1.0/Cemu_4_virtport.zip) for your PC
+- [VirtPort.apk](https://github.com/Jexxad/SkylandersVirtualPortal/releases/latest/download/VirtPort.apk) for your phone (always the latest version)
+
+Older versions are on the [Releases](../../releases) page.
 
 On your PC, extract the zip somewhere, run `Cemu.exe` and start a Skylanders game.
 
