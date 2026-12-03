@@ -230,7 +230,7 @@ public class SkylanderNfc extends CordovaPlugin implements NfcAdapter.ReaderCall
         Present p = present;
         if (p == null) return;
         try {
-            if (!p.mfc.authenticateSectorWithKeyA(0, keyA(0, p.uid))) throw new IOException("auth");
+            if (!authenticate(p.mfc, 0, keyA(0, p.uid))) throw new IOException("auth");
             p.mfc.readBlock(0);
             pollFailures = 0;
         } catch (IOException | RuntimeException e) {
@@ -301,7 +301,7 @@ public class SkylanderNfc extends CordovaPlugin implements NfcAdapter.ReaderCall
                         byte[] have = Arrays.copyOfRange(p.dump, off, off + BLOCK_SIZE);
                         if (Arrays.equals(want, have)) continue;
                         if (!authed) {
-                            if (!p.mfc.authenticateSectorWithKeyA(sector, keyA(sector, p.uid))) {
+                            if (!authenticate(p.mfc, sector, keyA(sector, p.uid))) {
                                 throw new IOException("could not unlock sector " + sector);
                             }
                             authed = true;
@@ -453,10 +453,19 @@ public class SkylanderNfc extends CordovaPlugin implements NfcAdapter.ReaderCall
             mfc.setTimeout(1000);
             for (int sector = 0; sector < SECTORS; sector++) {
                 byte[] key = keyA(sector, uid);
-                if (!mfc.authenticateSectorWithKeyA(sector, key)) {
-                    throw new ScanError("AUTH_FAILED",
-                            "Couldn't unlock sector " + sector
-                                    + ". This doesn't look like a genuine Skylanders figure.", true);
+                if (!authenticate(mfc, sector, key)) {
+                    if (sector == 0 && !hasMifareClassicSupport()) {
+                        // Sector 0 uses the same fixed key on every figure, so failing here on a
+                        // phone without an NXP chip means the phone can't do MIFARE Classic auth.
+                        throw new ScanError("MIFARE_UNSUPPORTED",
+                                "Your phone found the figure but can't unlock it. Its NFC chip doesn't support "
+                                        + "MIFARE Classic, which Skylanders figures use. Most Samsung phones do.",
+                                false);
+                    }
+                    throw new ScanError("AUTH_FAILED", sector == 0
+                            ? "Couldn't unlock the figure. Lay it flat in the middle of the back of the phone and hold it still."
+                            : "Couldn't unlock part of the figure (sector " + sector
+                                    + "). It may not be a genuine Skylanders figure.", true);
                 }
                 int first = mfc.sectorToBlock(sector);
                 for (int b = 0; b < BLOCKS_PER_SECTOR; b++) {
@@ -478,6 +487,21 @@ public class SkylanderNfc extends CordovaPlugin implements NfcAdapter.ReaderCall
             }
         }
         return new Present(mfc, uid, dump);
+    }
+
+    /**
+     * A failed authentication halts the tag, so every retry needs a fresh
+     * connection. Retrying covers the common case of a figure still settling
+     * onto the antenna.
+     */
+    private static boolean authenticate(MifareClassic mfc, int sector, byte[] key) throws IOException {
+        for (int attempt = 0; attempt < 3; attempt++) {
+            if (mfc.authenticateSectorWithKeyA(sector, key)) return true;
+            try { mfc.close(); } catch (IOException ignored) { }
+            mfc.connect();
+            mfc.setTimeout(1000);
+        }
+        return false;
     }
 
     // ---- Key derivation ----------------------------------------------------
