@@ -1,116 +1,66 @@
-<div align="center">
-  <h1>VirtPort (Virtual Portal for Cemu)</h1>
-  <p>A mobile companion app and custom Cemu build that turns your Android device into a wireless Skylanders Portal of Power.</p>
-</div>
+# VirtPort
 
-## 🌟 Overview
+VirtPort turns an Android phone into a Skylanders Portal of Power for Cemu, the Wii U emulator. You run a modified Cemu build on your PC, open the app on your phone, and the two talk over Wi-Fi. Placing a Skylander in the app puts it on the portal in-game.
 
-**VirtPort** completely replaces the need for a physical Skylanders Portal of Power and physical figures when playing Skylanders games on the Wii U emulator. 
+You don't need the real portal or the real figures. The app ships with `.dump` files for the whole collection, and progress (XP, gold, upgrades) is saved back into those files as you play, the same way a real figure stores it. It handles Skylanders, traps, Creation Crystals and vehicles. You can also send a levelled-up character or a custom Creation Crystal to a friend as a QR code.
 
-By running a custom build of **Cemu** and the **VirtPort Android App**, your Android phone becomes a fully functional, real-time virtual portal over Wi-Fi!
+If you do have real figures, the app can use them too. Put one on the back of your phone and it shows up in the game. Take it off and it leaves. See [Using real figures](#using-real-figures) below.
 
-### ✨ Features
-- **📱 Phone as a Portal**: No more physical hardware required. Connect your Android device directly to Cemu via your local Wi-Fi network.
-- **⚡ Real-Time Syncing**: Instantly place or remove Skylanders, Traps, Creation Crystals, and Vehicles. Changes reflect instantly in-game.
-- **📂 Preloaded Library**: The app comes preloaded with the entire collection of Skylander `.dump` files. No need to manually download or transfer any files!
-- **🔄 Progress Saving**: Experience, Gold, and Upgrades are automatically saved back to your `.dump` files just like the real figures!
-- **📤 QR Sharing**: Send your fully upgraded Skylanders or custom Creation Crystals to friends instantly via compressed QR codes.
-- **📡 NFC Portal (Real Figures)**: Put a physical Skylander on the back of your phone and it appears in-game; take it off and it leaves. Progress can be saved back to the real figure, just like a real portal.
+## Setup
 
----
+Download `Cemu_4_virtport.zip` and `VirtPort.apk` from the [Releases](../../releases) page.
 
-## 📥 Installation & Setup
+On your PC, extract the zip somewhere, run `Cemu.exe` and start a Skylanders game.
 
-You can find the compiled Cemu build and the Android APK in the **[Releases](../../releases)** section of this repository.
+On your phone, install `VirtPort.apk`. Android will probably ask you to allow installs from unknown sources. Make sure the phone and the PC are on the same Wi-Fi network.
 
-### Step 1: Setup Cemu
-1. Go to the **Releases** page and download **`Cemu_4_virtport.zip`**.
-2. Extract the zip file to a folder of your choice on your PC.
-3. Open `Cemu.exe`. 
-4. Launch your Skylanders game of choice.
+Open the app and it'll scan the network for Cemu. Tap your PC's IP address when it shows up (or use "Connect Manually" if it doesn't). From the portal screen, tap any Skylander in the library to place it in the game.
 
-### Step 2: Setup the VirtPort App
-1. From the **Releases** page, download **`VirtPort.apk`** to your Android device and install it.
-2. *Note: You may need to enable "Install from Unknown Sources" in your Android settings.*
-3. Ensure your Android device and your PC are connected to the **same Wi-Fi network**.
+If you already have the original VirtPort app installed, you'll need to uninstall it before installing this one, because the two builds are signed differently. Uninstalling deletes the progress stored in the app, so send anything you want to keep to yourself with QR first.
 
-### Step 3: Connect and Play!
-1. Open the **VirtPort** app on your phone.
-2. The app will automatically scan your local network for your running Cemu instance. 
-3. Tap on your PC's IP address when it appears.
-4. You will see the main Portal interface. Tap any slot to add a Skylander from your library. The Skylander will instantly appear in the game!
+## Using real figures
 
-### Using Real Figures (NFC Portal)
-1. Turn on NFC on your phone and connect to Cemu as usual.
-2. Tap the **📡** button in the top bar and press **Start NFC Portal**. Tick **Save progress back to the figure** if you want your real toy to keep the progress you make in-game.
-3. Put a figure on the back of your phone. It's added to your library (as its own copy, named after the figure's nickname) and placed on the portal.
-4. Play! With saving turned on, new levels, gold and upgrades are written to the figure every few seconds while it's on the phone. The bar above the portal shows when it last saved.
-5. Take the figure off the phone and it's removed from the portal.
+This needs a phone that can read MIFARE Classic tags, which is what Skylanders figures use. That means a phone with an NXP NFC chip. Most Samsung phones have one. A lot of Pixels and other phones don't, and the app will tell you if yours can't read them.
 
-The phone can only read one figure at a time. You can still add more characters from the library by hand.
+To play with a figure, connect to Cemu as usual, tap 📡 in the top bar and start the NFC Portal. Put the figure flat on the back of the phone. The first time, the app gives it its own copy in your library, named after the figure's nickname, and places it on the portal. Take it off the phone and it's removed from the portal, with its progress synced into the app first.
 
-If a figure's progress on the toy and in the app have drifted apart (for example you played on a real console), the app asks which one to keep.
+If you tick "Save progress back to the figure", new progress from the game gets written to the toy every few seconds while it's sitting on the phone, like a real portal does. The bar above the portal shows when it last saved. Only the save data is ever written. The figure's ID and lock settings are never touched (Skylanders figures don't allow it anyway), so if a save gets cut off, put the figure back and it'll finish.
 
-> Writing only touches the save data on the figure. The figure's identity and lock settings are never changed, and Skylanders figures don't allow them to be changed anyway. So if a save gets interrupted, put the figure back on the phone and it will finish saving.
+The phone has one NFC antenna, so it reads one figure at a time. You can still add other characters from the library by hand. If the progress on a figure and the progress in the app don't match when you put it down, for example because you played it on a real console in between, the app asks which one to keep.
 
-### Importing a Figure Without Playing
-1. Turn on NFC on your phone.
-2. Tap **📡 Import Real Figure (NFC)** on the start screen, or tap **📡** in the portal screen's top bar and choose **Import a figure instead**.
-3. Hold the figure flat against the back of the phone (where the NFC antenna is) until it reads, usually a second or two.
-4. The app recognises the figure and shows its level and gold. Choose **Save as new copy** to keep it next to the library version, or **Replace** to overwrite the library version. If you scan the same figure again later, the app offers to update the copy you saved last time.
+To copy a figure into your library without playing, use "Import Real Figure" on the start screen (or 📡, then "Import a figure instead"). Hold the figure on the phone for a second or two, then save it as a new copy or replace the existing library entry. Importing only reads the figure.
 
-> **Phone compatibility:** Skylanders figures use MIFARE Classic tags, which need an NXP NFC chip. Most Samsung phones can read them. Many Google Pixel and other phones with non-NXP NFC chips can't, and the app will tell you if yours is one of them.
->
-> Importing only reads the figure. Only the NFC Portal's "Save progress back to the figure" option ever writes to it.
+## What's in this repo
 
----
+`Source/SkylandersApp/` is the Cordova app. Two parts of it are specific to real figures:
 
-## 🛠️ Repository Structure
+- `local-plugins/cordova-plugin-skylander-nfc/` is a small native Android plugin that reads and writes figures. Each sector on a figure is locked with a key derived from the tag's ID, and the plugin works those keys out. It also handles the live portal mode, including noticing when a figure is lifted off.
+- `tools/build-figure-index.js` regenerates `www/assets/dump/figure_index.json`, which maps a figure's character and variant ID to its library file. That's how a scanned figure gets recognised. Run it again if you add or rename dumps.
 
-- **`/SkylandersApp/`** - The Cordova source code for the Android Application.
-  - `local-plugins/cordova-plugin-skylander-nfc/` - Native Android plugin that reads and writes figures over NFC. It works out each sector's key from the tag's ID, and handles one-off scans as well as the live portal mode (detects when a figure is placed or removed, and saves progress back).
-  - `tools/build-figure-index.js` - Regenerates `www/assets/dump/figure_index.json` (figure ID → library file), used to recognise scanned figures. Re-run it after adding or renaming dumps.
-- **`/Cemu/`** - The modified Cemu source code (C++) containing the custom EmulatedUSBDevice server logic.
+`Source/Cemu/` is the modified Cemu source. GitHub Actions builds a debug APK on every push that changes the app (see `.github/workflows/android.yml`).
 
----
+## Cemu changes
 
-## 🧩 Cemu Source Modifications
+These files were added or changed in Cemu:
 
-To implement the virtual portal logic and enable real-time communication with the Android application, the following files have been added/modified within the Cemu source code:
+- `src/Cafe/OS/libs/nsyshid/Skylander.cpp`, which also sets the USB polling rate to 33 ms to match the real portal
+- `src/Cafe/OS/libs/nsyshid/SkylanderXbox360.cpp`
+- `src/gui/wxgui/EmulatedUSBDevices/SkylanderServer.cpp`
+- `src/gui/wxgui/EmulatedUSBDevices/SkylanderServer.h`
 
-1. **`src/Cafe/OS/libs/nsyshid/Skylander.cpp`** (Contains the crucial 33ms USB polling rate adjustment to match physical hardware)
-2. **`src/Cafe/OS/libs/nsyshid/SkylanderXbox360.cpp`**
-3. **`src/gui/wxgui/EmulatedUSBDevices/SkylanderServer.cpp`**
-4. **`src/gui/wxgui/EmulatedUSBDevices/SkylanderServer.h`**
+`SkylanderServer` is a small HTTP server inside Cemu's emulated USB devices module. The phone uses it to upload `.dump` files into portal slots, place and remove figures, and download the updated saves.
 
-These files implement a local HTTP REST API server (`SkylanderServer`) within the `EmulatedUSBDevices` module, which handles the USB hardware emulation of the portal and receives modifications and `.dump` files directly from the phone.
+To port this to a newer Cemu, clone the version you want from the [Cemu repo](https://github.com/cemu-project/Cemu), copy those four files from `Source/Cemu/src/` into the same paths, add `SkylanderServer.cpp` to the relevant `CMakeLists.txt` and make sure the networking libraries it needs are linked. Then build as described in Cemu's [BUILD.md](https://github.com/cemu-project/Cemu/blob/main/BUILD.md).
 
-### How to Rebuild for Newer Cemu Versions
-If you want to compile VirtPort for a more updated version of Cemu, follow these steps:
-1. Clone the desired Cemu source code version from the [official repository](https://github.com/cemu-project/Cemu).
-2. Copy the four files listed above (found inside the project's source .zip or in the `Cemu/src/` folder) to the corresponding paths in the new Cemu source tree.
-3. Modify the `CMakeLists.txt` files to include `SkylanderServer.cpp` and ensure any necessary networking libraries for the HTTP server are linked.
-4. Proceed with the normal CMake compilation as indicated in the [official Cemu build guide](https://github.com/cemu-project/Cemu/blob/main/BUILD.md).
+## Planned
 
----
+- Achievements in the app
+- A lighter mode for older or slower phones
+- Dolphin support, for the Wii games
+- RPCS3 support, for the PS3 games
 
-## 🚀 Upcoming Features (TODO)
+## Credits
 
-- **🏆 In-App Achievements**: A complete achievement system to track your progress and unlock rewards within the app.
-- **⚡ Lite Mode**: An optimized, lightweight rendering mode to ensure perfectly smooth performance on older or lower-end Android devices.
-- **🐬 Dolphin Emulator Support**: Bring VirtPort to Nintendo Wii by integrating with the Dolphin Emulator.
-- **🎮 RPCS3 Emulator Support**: Bring VirtPort to the PlayStation 3 by integrating with the RPCS3 Emulator.
+VirtPort was originally created by [TonyHacker03](https://github.com/TonyHacker03/SkylandersVirtualPortal). This repository adds support for real figures over NFC.
 
----
-
-## ⚖️ Credits & Copyright Attribution
-
-VirtPort was originally created by [TonyHacker03](https://github.com/TonyHacker03/SkylandersVirtualPortal). This repository adds the NFC Portal (real figure support).
-
-**VirtPort** relies on a custom fork of **Cemu**, the incredible open-source Wii U emulator.
-
-- **Cemu** is created and maintained by the Cemu Team (Exzap and contributors).
-- Cemu is licensed under the **Mozilla Public License 2.0 (MPL 2.0)**.
-- For more information on Cemu, visit the official [Cemu Website](https://cemu.info/) or their [GitHub Repository](https://github.com/cemu-project/Cemu).
-
-The modifications made to the Cemu source code in this project specifically implement a local WebSocket server (`SkylanderServer`) within the `EmulatedUSBDevices` module to allow bidirectional communication with the Android application.
+Cemu is made by the Cemu team (Exzap and contributors) and is licensed under the Mozilla Public License 2.0. See [cemu.info](https://cemu.info/) and the [Cemu GitHub repo](https://github.com/cemu-project/Cemu).
