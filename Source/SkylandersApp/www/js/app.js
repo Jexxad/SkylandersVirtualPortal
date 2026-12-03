@@ -32,13 +32,14 @@ const VILLAIN_MAP = {
     45: 'MadLobs', 46: 'EyeScream'
 };
 
+function statsHtml(stats) {
+    return `<span class="stat-badge stat-lvl">Lv ${stats.level}</span><span class="stat-badge stat-gold">${Number(stats.gold).toLocaleString()}</span>`;
+}
+
 function setScrollingName(element, nameText) {
     if (!element) return;
-    if (nameText.length > 12) {
-        element.innerHTML = `<marquee scrollamount="3">${nameText}</marquee>`;
-    } else {
-        element.textContent = nameText;
-    }
+    element.textContent = nameText;
+    element.title = nameText;
 }
 
 let filePaths = {}; // originalName -> ["Giants", "Skylanders", "Air"]
@@ -298,11 +299,12 @@ function renderGrid() {
     }
 
     if (backBtn) {
-        backBtn.style.display = (currentNavPath.length > 0 && !searchTerm) ? 'inline-block' : 'none';
+        backBtn.style.display = (currentNavPath.length > 0 && !searchTerm) ? 'inline-flex' : 'none';
     }
 
     if (breadcrumb) {
-        breadcrumb.textContent = '';
+        breadcrumb.textContent = searchTerm ? 'Results'
+            : (currentNavPath.length ? currentNavPath[currentNavPath.length - 1] : 'Library');
     }
 
     // Render Folders
@@ -336,23 +338,19 @@ function renderGrid() {
         
         folders.forEach(folderName => {
             const btn = document.createElement('div');
-            btn.className = 'drill-btn premium-glass';
+            btn.className = 'drill-btn';
             
             const logoSrc = isRoot ? gameLogos[folderName] : null;
 
             if (logoSrc) {
                 const img = document.createElement('img');
                 img.src = 'assets/logos/' + logoSrc;
-                img.style.width = '90%';
-                img.style.height = '90%';
-                img.style.objectFit = 'contain';
-                img.style.filter = 'drop-shadow(0 4px 6px rgba(0,0,0,0.6))';
+                img.alt = folderName;
                 btn.appendChild(img);
             } else {
                 const text = document.createElement('span');
+                text.className = 'drill-label';
                 text.textContent = folderName;
-                text.style.fontSize = '14px';
-                text.style.fontWeight = 'bold';
                 btn.appendChild(text);
             }
             
@@ -376,10 +374,10 @@ function renderGrid() {
 
 function createCard(item) {
     const card = document.createElement('div');
-    card.className = 'sky-card premium-glass-card';
+    card.className = 'sky-card';
 
     const imgContainer = document.createElement('div');
-    imgContainer.className = 'circle-img-container premium-glass-img';
+    imgContainer.className = 'circle-img-container';
     
     let ringColor = '#FFD700'; // Default gold
     const pathLower = item.path.map(p => p.toLowerCase());
@@ -431,7 +429,8 @@ function createCard(item) {
 
     const cloneBtn = document.createElement('button');
     cloneBtn.className = 'clone-btn action-pop';
-    cloneBtn.innerHTML = '➕';
+    cloneBtn.innerHTML = Icons.svg('plus', 14);
+    cloneBtn.setAttribute('aria-label', 'Make a copy');
     cloneBtn.onclick = async (e) => {
         e.stopPropagation();
         let suffix = prompt("Variant Name (e.g. PVP):", "Clone");
@@ -445,9 +444,9 @@ function createCard(item) {
 
     if (isClone) {
         const deleteBtn = document.createElement('button');
-        deleteBtn.className = 'reset-btn action-pop';
-        deleteBtn.innerHTML = '🗑️';
-        deleteBtn.style.background = 'rgba(255, 50, 50, 0.6)';
+        deleteBtn.className = 'reset-btn action-pop danger';
+        deleteBtn.innerHTML = Icons.svg('trash', 14);
+        deleteBtn.setAttribute('aria-label', 'Delete copy');
         deleteBtn.onclick = (e) => {
             e.stopPropagation();
             showResetOverlay(item.file, item.name, 'delete');
@@ -457,7 +456,8 @@ function createCard(item) {
     } else {
         const resetBtn = document.createElement('button');
         resetBtn.className = 'reset-btn action-pop';
-        resetBtn.innerHTML = '↻';
+        resetBtn.innerHTML = Icons.svg('reset', 14);
+        resetBtn.setAttribute('aria-label', 'Reset progress');
         resetBtn.onclick = (e) => {
             e.stopPropagation();
             showResetOverlay(item.file, item.name, 'reset');
@@ -469,11 +469,8 @@ function createCard(item) {
     if (isBottom) {
         const swapBtn = document.createElement('button');
         swapBtn.className = 'swap-btn action-pop';
-        swapBtn.innerHTML = '🔀';
-        swapBtn.style.position = 'absolute';
-        swapBtn.style.bottom = '-5px';
-        swapBtn.style.right = '-5px';
-        swapBtn.style.zIndex = '20';
+        swapBtn.innerHTML = Icons.svg('swap', 14);
+        swapBtn.setAttribute('aria-label', 'Choose top');
         swapBtn.onclick = (e) => {
             e.stopPropagation();
             openTopModal(item, img.src);
@@ -502,7 +499,7 @@ function createCard(item) {
                 const isCrystal = item.file.toLowerCase().includes('crystal') || item.name.toLowerCase().includes('claw');
                 window.SkylanderDecoder.decodeStats(blob, isCrystal).then(stats => {
                     if (stats) {
-                        statsDiv.innerHTML = `<span class="stat-badge stat-lvl">Lvl ${stats.level}</span><span class="stat-badge stat-gold">💰 ${stats.gold}</span>`;
+                        statsDiv.innerHTML = statsHtml(stats);
                         if (stats.nickname && stats.nickname.length > 0) {
                             setScrollingName(nameEl, stats.nickname);
                         }
@@ -618,14 +615,8 @@ function updateAllSlotLockUI() {
         if (!lockEl) {
             lockEl = document.createElement('div');
             lockEl.id = 'slot-' + i + '-lock';
-            lockEl.style.cssText = `
-                position:absolute; top:0; left:0; width:100%; height:100%;
-                background:rgba(0,0,0,0.6); border-radius:12px;
-                display:flex; align-items:center; justify-content:center;
-                font-size:28px; z-index:10; pointer-events:none;
-            `;
-            lockEl.innerHTML = '🔒';
-            slotEl.style.position = 'relative';
+            lockEl.className = 'slot-lock';
+            lockEl.innerHTML = Icons.svg('lock', 18);
             slotEl.appendChild(lockEl);
         }
 
@@ -667,7 +658,7 @@ async function forceManualSync(slotIndex) {
 
 async function summon(file, name, imgSrc) {
     if (slots[0].file === file || slots[1].file === file) {
-        alert("This Skylander is already on the portal! Clone it (➕) if you want to place two of the same.");
+        alert("This Skylander is already on the portal! Make a copy of it with + if you want to place two of the same.");
         return;
     }
 
@@ -793,10 +784,10 @@ async function summon(file, name, imgSrc) {
                 slotEl.appendChild(badge);
             }
             if (file.includes(' Top.dump') || file.includes(' Top - ')) {
-                badge.textContent = '🔼';
+                badge.textContent = 'Top';
                 badge.style.display = 'flex';
             } else if (file.includes(' Bottom.dump') || file.includes(' Bottom - ')) {
-                badge.textContent = '🔽';
+                badge.textContent = 'Bottom';
                 badge.style.display = 'flex';
             } else {
                 badge.style.display = 'none';
@@ -828,15 +819,15 @@ async function summon(file, name, imgSrc) {
                                 const statsDiv = document.getElementById('slot-' + targetSlot + '-stats');
                                 if (statsDiv) {
                                     statsDiv.style.display = 'flex';
-                                    document.getElementById('slot-' + targetSlot + '-lvl').textContent = 'Lvl ' + stats.level;
-                                    document.getElementById('slot-' + targetSlot + '-gold').textContent = '💰 ' + stats.gold;
+                                    document.getElementById('slot-' + targetSlot + '-lvl').textContent = 'Lv ' + stats.level;
+                                    document.getElementById('slot-' + targetSlot + '-gold').textContent = Number(stats.gold).toLocaleString();
                                 }
                                 
                                 // Update the card in the grid without needing to refresh the page
                                 const cardStatsDivs = document.querySelectorAll('.slot-stats');
                                 cardStatsDivs.forEach(div => {
                                     if (div.dataset.file === slot.file) {
-                                        div.innerHTML = `<span class="stat-badge stat-lvl">Lvl ${stats.level}</span><span class="stat-badge stat-gold">💰 ${stats.gold}</span>`;
+                                        div.innerHTML = statsHtml(stats);
                                     }
                                 });
                             }
@@ -953,12 +944,10 @@ function showResetOverlay(itemFile, itemName, action = 'reset') {
     
     if (action === 'delete') {
         document.getElementById('reset-title').textContent = "Delete " + itemName + "?";
-        document.getElementById('reset-hold-btn').querySelector('span').textContent = "Hold to Delete";
-        document.getElementById('reset-hold-btn').style.background = "rgba(255, 50, 50, 0.8)";
+        document.getElementById('reset-hold-btn').querySelector('span').textContent = "Hold to delete";
     } else {
-        document.getElementById('reset-title').textContent = "Reset " + itemName + " to Level 1?";
-        document.getElementById('reset-hold-btn').querySelector('span').textContent = "Hold to Reset";
-        document.getElementById('reset-hold-btn').style.background = "rgba(255, 50, 50, 0.8)";
+        document.getElementById('reset-title').textContent = "Reset " + itemName + " to level 1?";
+        document.getElementById('reset-hold-btn').querySelector('span').textContent = "Hold to reset";
     }
     
     document.getElementById('reset-progress').style.width = '0%';

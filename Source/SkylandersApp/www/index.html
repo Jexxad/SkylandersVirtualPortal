@@ -2,44 +2,45 @@
 <html>
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Discovering Portals</title>
-    <link rel="stylesheet" href="index.css">
-    <link rel="stylesheet" href="startup.css">
-    <link rel="stylesheet" href="css/app.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#0b0c0f">
+    <title>VirtPort</title>
+    <link rel="stylesheet" href="css/app.css?v=3">
 </head>
 <body>
     <div class="startup-container">
-        <!-- Magic Portal Animation -->
-        <div class="portal-ring" id="portal-ring">
-            <div class="portal-inner"></div>
-        </div>
+        <div class="brand">VirtPort</div>
 
-        <h1 id="status-text">Searching for Portals...</h1>
-        <p id="subnet-info"></p>
-        
-        <div id="server-list" class="server-list"></div>
+        <div class="startup-main">
+            <div class="portal-ring" id="portal-ring">
+                <div class="portal-inner"></div>
+            </div>
 
-        <div class="manual-entry">
-            <button id="manual-btn" class="action-btn" style="background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.3);">Connect Manually</button>
-            <div id="manual-input-container" style="display: none; margin-top: 15px; flex-direction: row; align-items: center; justify-content: center; gap: 10px; white-space: nowrap;">
-                <input type="text" id="manual-ip" placeholder="e.g. 192.168.1.100" class="glass-input">
-                <button id="connect-manual-btn" class="action-btn water-border" style="white-space: nowrap;">Connect</button>
+            <h1 id="status-text">Looking for Cemu…</h1>
+            <p id="subnet-info"></p>
+
+            <div id="server-list" class="server-list"></div>
+
+            <div class="manual-entry">
+                <button id="manual-btn" class="action-btn ghost">Enter IP address manually</button>
+                <div id="manual-input-container">
+                    <input type="text" id="manual-ip" inputmode="decimal" placeholder="192.168.1.100" class="glass-input">
+                    <button id="connect-manual-btn" class="action-btn primary">Connect</button>
+                </div>
             </div>
         </div>
 
-        <div style="margin-top: 40px; display: flex; flex-direction: column; align-items: center; gap: 15px;">
-            <div style="font-size: 14px; text-transform: uppercase; letter-spacing: 2px; color: rgba(255,255,255,0.7);">Offline Share</div>
-            <div style="display: flex; gap: 20px;">
-                <button class="action-btn" style="background: rgba(255, 150, 0, 0.8);" onclick="window.location.href='share.html'">📤 Send (QR)</button>
-                <button class="action-btn" style="background: rgba(0, 255, 100, 0.4);" onclick="scanQR()">📷 Receive (QR)</button>
-            </div>
-            <button id="nfc-import-btn" class="action-btn" style="background: rgba(30, 144, 255, 0.5); max-width: 320px;" onclick="NfcImport.open()">📡 Import Real Figure (NFC)</button>
+        <div class="offline-section">
+            <p class="section-label">Without a PC</p>
+            <button class="list-btn" onclick="window.location.href='share.html'"><i data-icon="qr"></i><span>Send a Skylander by QR</span><i data-icon="chevron" data-size="18"></i></button>
+            <button class="list-btn" onclick="scanQR()"><i data-icon="scan"></i><span>Receive a Skylander by QR</span><i data-icon="chevron" data-size="18"></i></button>
+            <button id="nfc-import-btn" class="list-btn" onclick="NfcImport.open()"><i data-icon="nfc"></i><span>Import a real figure</span><i data-icon="chevron" data-size="18"></i></button>
         </div>
     </div>
 
 
     <script src="cordova.js"></script>
+    <script src="js/icons.js"></script>
     <script src="js/crypto-js.js"></script>
     <script src="js/decoder.js"></script>
     <script src="js/pako.min.js"></script>
@@ -65,11 +66,12 @@
             foundServers.add(ip);
             
             portalRing.classList.add('portal-found');
-            statusText.textContent = 'Portal Found!';
+            statusText.textContent = 'Found Cemu';
+            subnetInfo.textContent = 'Tap to connect';
             
             const btn = document.createElement('button');
             btn.className = 'server-card';
-            btn.innerHTML = '<span class="server-icon">&#11088;</span> <span class="server-ip">Server: ' + ip + '</span>';
+            btn.innerHTML = Icons.svg('monitor') + '<span class="server-ip">' + ip + '</span>' + Icons.svg('chevron', 18);
             btn.onclick = () => connectToServer(ip);
             serverList.appendChild(btn);
             
@@ -134,7 +136,7 @@
             }
 
             const subnet = await getSubnet();
-            subnetInfo.textContent = 'Aggressive scan on: ' + subnet + '.x';
+            subnetInfo.textContent = 'Scanning ' + subnet + '.x on your Wi-Fi';
 
             const ipsToScan = [];
             for (let i = 1; i <= 254; i++) ipsToScan.push(subnet + '.' + i);
@@ -158,7 +160,6 @@
             if (isScanning) return;
             isScanning = true;
             
-            portalRing.style.animation = 'spin 1.5s linear infinite';
             
             while (foundServers.size === 0) {
                 await performScanCycle();
@@ -171,6 +172,7 @@
 
         document.getElementById('manual-btn').addEventListener('click', function() {
             document.getElementById('manual-input-container').style.display = 'flex';
+            document.getElementById('manual-ip').focus();
             this.style.display = 'none';
         });
 

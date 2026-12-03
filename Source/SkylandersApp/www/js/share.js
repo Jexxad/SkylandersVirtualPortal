@@ -120,10 +120,10 @@ function renderShareGrid() {
     }
 
     if (backBtn) {
-        backBtn.style.display = shareNavPath.length > 0 ? 'block' : 'none';
+        backBtn.style.display = shareNavPath.length > 0 ? 'inline-flex' : 'none';
     }
     if (breadcrumb) {
-        breadcrumb.textContent = shareNavPath.length > 0 ? shareNavPath.join(' > ') : (shareSearchTerm ? 'Search Results' : 'Library');
+        breadcrumb.textContent = shareNavPath.length > 0 ? shareNavPath[shareNavPath.length - 1] : (shareSearchTerm ? 'Results' : 'Send by QR');
     }
 
     if (!hasItems && drillContainer) {
@@ -145,23 +145,18 @@ function renderShareGrid() {
         
         folders.forEach(folderName => {
             const btn = document.createElement('div');
-            btn.className = 'drill-btn premium-glass';
+            btn.className = 'drill-btn';
             
             const logoSrc = isRoot ? gameLogos[folderName] : null;
 
             if (logoSrc) {
                 const img = document.createElement('img');
                 img.src = 'assets/logos/' + logoSrc;
-                img.style.width = '90%';
-                img.style.height = '90%';
-                img.style.objectFit = 'contain';
-                img.style.filter = 'drop-shadow(0 4px 6px rgba(0,0,0,0.6))';
                 btn.appendChild(img);
             } else {
                 const text = document.createElement('span');
+                text.className = 'drill-label';
                 text.textContent = folderName;
-                text.style.fontSize = '14px';
-                text.style.fontWeight = 'bold';
                 btn.appendChild(text);
             }
             
@@ -188,11 +183,11 @@ function renderShareGrid() {
 
 function createShareCard(item) {
     const card = document.createElement('div');
-    card.className = 'sky-card premium-glass-card';
+    card.className = 'sky-card';
     card.onclick = () => generateQR(item);
 
     const imgContainer = document.createElement('div');
-    imgContainer.className = 'circle-img-container premium-glass-img';
+    imgContainer.className = 'circle-img-container';
     
     let ringColor = '#FFD700'; // Default gold
     const pathLower = item.path.map(p => p.toLowerCase());
@@ -234,21 +229,13 @@ function createShareCard(item) {
     nameEl.className = 'sky-name';
     nameEl.textContent = item.name.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[0-9]/g, '');
 
+    card.appendChild(imgContainer);
     if (isBottom) {
         const bottomBadge = document.createElement('div');
-        bottomBadge.innerHTML = '🔽 Bottom';
-        bottomBadge.style.position = 'absolute';
-        bottomBadge.style.top = '2px';
-        bottomBadge.style.left = '2px';
-        bottomBadge.style.background = 'rgba(0,0,0,0.7)';
-        bottomBadge.style.color = 'white';
-        bottomBadge.style.borderRadius = '10px';
-        bottomBadge.style.fontSize = '10px';
-        bottomBadge.style.padding = '2px 5px';
-        imgContainer.appendChild(bottomBadge);
+        bottomBadge.className = 'part-badge';
+        bottomBadge.textContent = 'Bottom';
+        card.appendChild(bottomBadge);
     }
-    
-    card.appendChild(imgContainer);
     card.appendChild(nameEl);
     
     return card;

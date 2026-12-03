@@ -44,7 +44,7 @@
             }
             const esc = H().esc;
             NfcImport.showPanel(`
-                <div class="nfc-pulse nfc-pulse-small"><div class="nfc-pulse-core">📡</div></div>
+                <div class="nfc-pulse nfc-pulse-small"><div class="nfc-pulse-core">${Icons.svg('nfc', 20)}</div></div>
                 <p class="nfc-lead">NFC Portal</p>
                 <p class="nfc-hint">Use your phone like a real Portal of Power. Put a figure on the back of your phone to bring it into the game, and take it off to remove it.</p>
                 <label class="nfc-check">
@@ -301,8 +301,8 @@
         bar.innerHTML = `
             <span class="nfc-live-dot"></span>
             <span id="nfc-live-text"></span>
-            <button id="nfc-live-save" class="nfc-live-btn">Save to figure</button>
-            <button id="nfc-live-menu" class="nfc-live-btn">⚙</button>`;
+            <button id="nfc-live-save" class="nfc-live-btn">${Icons.svg('save', 14)}Save to figure</button>
+            <button id="nfc-live-menu" class="nfc-live-btn icon-only" aria-label="NFC settings">${Icons.svg('settings', 15)}</button>`;
         container.insertBefore(bar, container.firstChild);
         bar.querySelector('#nfc-live-save').onclick = () => NfcPortal.writeNow();
         bar.querySelector('#nfc-live-menu').onclick = () => NfcPortal.menu();

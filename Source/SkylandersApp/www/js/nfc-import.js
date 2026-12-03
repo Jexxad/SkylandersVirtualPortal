@@ -39,6 +39,7 @@
             // The reader can only do one thing at a time.
             if (window.NfcPortal && NfcPortal.isActive()) NfcPortal.stop();
             ensureOverlay();
+            setTitle('Import a real figure');
             stopScan();
             overlay.classList.remove('overlay-hidden');
             if (!backListener) {
@@ -65,8 +66,9 @@
         },
 
         /** Opens the overlay with arbitrary content (used by the NFC portal menu). */
-        showPanel(html, actions) {
+        showPanel(html, actions, title) {
             ensureOverlay();
+            setTitle(title || 'NFC portal');
             stopScan();
             overlay.classList.remove('overlay-hidden');
             if (!backListener) {
@@ -90,7 +92,7 @@
 
     function startScan(mifareSupported) {
         render(`
-            <div class="nfc-pulse"><div class="nfc-pulse-core">📡</div></div>
+            <div class="nfc-pulse"><div class="nfc-pulse-core">${Icons.svg('nfc', 24)}</div></div>
             <p class="nfc-lead">Hold your Skylander flat against the back of your phone</p>
             <p class="nfc-hint">Keep it still for a second or two while it reads.</p>
             ${mifareSupported ? '' : `<p class="nfc-warn">Heads up: this phone may not support the tag type Skylanders use (MIFARE Classic). Most Samsung phones do; many Pixels don't. You can still try.</p>`}
@@ -201,9 +203,9 @@
                 <div class="nfc-figure-name">${esc(stats && stats.nickname ? stats.nickname : baseName)}</div>
                 ${stats && stats.nickname ? `<div class="nfc-figure-sub">${esc(baseName)}</div>` : ''}
                 ${stats ? `<div class="nfc-figure-stats">
-                    <span class="stat-badge stat-lvl">Lvl ${stats.level}</span>
-                    <span class="stat-badge stat-gold">💰 ${stats.gold}</span>
-                    <span class="stat-badge">XP ${stats.xp}</span>
+                    <span class="stat-badge stat-lvl">Level ${stats.level}</span>
+                    <span class="stat-badge stat-gold">${Number(stats.gold).toLocaleString()}</span>
+                    <span class="stat-badge">${Number(stats.xp).toLocaleString()} XP</span>
                 </div>` : ''}
                 <div class="nfc-figure-uid">Tag ${esc(scan.uid)}</div>
             </div>
@@ -239,7 +241,7 @@
                 try { NfcImport.onImported(path); } catch (e) { console.error(e); }
             }
             render(`
-                <div class="nfc-done">✔</div>
+                <div class="nfc-done">${Icons.svg('check', 26)}</div>
                 <p class="nfc-lead">Imported ${esc(displayName(path))}</p>
                 <p class="nfc-hint">Its level, gold, upgrades and hat are now in your library.</p>
             `, [
@@ -368,8 +370,8 @@
         overlay.innerHTML = `
             <div class="nfc-card">
                 <div class="nfc-card-header">
-                    <span class="nfc-title">Import Real Figure</span>
-                    <button class="nfc-x" aria-label="Close">X</button>
+                    <span class="nfc-title">Import a real figure</span>
+                    <button class="nfc-x" aria-label="Close">${Icons.svg('x')}</button>
                 </div>
                 <div id="nfc-body"></div>
                 <div id="nfc-actions"></div>
@@ -377,6 +379,10 @@
         document.body.appendChild(overlay);
         overlay.querySelector('.nfc-x').onclick = () => NfcImport.close();
         body = overlay.querySelector('#nfc-body');
+    }
+
+    function setTitle(text) {
+        overlay.querySelector('.nfc-title').textContent = text;
     }
 
     function render(html, actions) {
@@ -401,7 +407,7 @@
 
     function showError(message, actions) {
         stopScan();
-        render(`<div class="nfc-error-icon">⚠</div><p class="nfc-lead">${esc(message)}</p>`,
+        render(`<div class="nfc-error-icon">${Icons.svg('alert', 24)}</div><p class="nfc-lead">${esc(message)}</p>`,
             (actions || [{ label: 'Try Again', cls: 'nfc-primary', onClick: () => NfcImport.open() }])
                 .concat([{ label: 'Close', onClick: () => NfcImport.close() }]));
     }
