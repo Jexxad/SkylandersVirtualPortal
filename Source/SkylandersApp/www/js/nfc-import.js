@@ -36,6 +36,8 @@
                 alert('NFC scanning is only available in the Android app.');
                 return;
             }
+            // The reader can only do one thing at a time.
+            if (window.NfcPortal && NfcPortal.isActive()) NfcPortal.stop();
             ensureOverlay();
             stopScan();
             overlay.classList.remove('overlay-hidden');
@@ -60,6 +62,18 @@
                 ]);
             }
             startScan(status.mifareClassic);
+        },
+
+        /** Opens the overlay with arbitrary content (used by the NFC portal menu). */
+        showPanel(html, actions) {
+            ensureOverlay();
+            stopScan();
+            overlay.classList.remove('overlay-hidden');
+            if (!backListener) {
+                backListener = (e) => { e.preventDefault(); NfcImport.close(); };
+                document.addEventListener('backbutton', backListener, false);
+            }
+            render(html, actions);
         },
 
         close() {
@@ -219,9 +233,7 @@
         try {
             render('<div class="spinner"></div><p class="nfc-lead">Saving...</p>', []);
             await StorageManager.saveFromServer(path, scan.blob);
-            const uidMap = loadUidMap();
-            uidMap[scan.uid] = path;
-            try { localStorage.setItem(UID_MAP_KEY, JSON.stringify(uidMap)); } catch (e) { /* non-fatal */ }
+            rememberUid(scan.uid, path);
 
             if (typeof NfcImport.onImported === 'function') {
                 try { NfcImport.onImported(path); } catch (e) { console.error(e); }
@@ -274,6 +286,20 @@
         } catch (e) {
             return {};
         }
+    }
+
+    function rememberUid(uid, path) {
+        const uidMap = loadUidMap();
+        uidMap[uid] = path;
+        try { localStorage.setItem(UID_MAP_KEY, JSON.stringify(uidMap)); } catch (e) { /* non-fatal */ }
+    }
+
+    function bytesToBase64(bytes) {
+        let bin = '';
+        for (let i = 0; i < bytes.length; i += 0x8000) {
+            bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+        }
+        return btoa(bin);
     }
 
     function uniqueClonePath(basePath, suffix) {
@@ -379,6 +405,13 @@
             (actions || [{ label: 'Try Again', cls: 'nfc-primary', onClick: () => NfcImport.open() }])
                 .concat([{ label: 'Close', onClick: () => NfcImport.close() }]));
     }
+
+    // Shared with nfc-portal.js
+    NfcImport.helpers = {
+        base64ToBytes, bytesToBase64, toHex, loadIndex, ensureStorage, readStats,
+        loadUidMap, rememberUid, uniqueClonePath, displayName, imagePath, sanitize, esc,
+        UNKNOWN_FOLDER
+    };
 
     window.NfcImport = NfcImport;
 })();

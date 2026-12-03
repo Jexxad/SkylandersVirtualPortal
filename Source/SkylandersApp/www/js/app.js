@@ -82,6 +82,14 @@ async function init() {
             allFiles = StorageManager.fileList;
             renderGrid();
         };
+        if (window.NfcPortal) {
+            NfcPortal.init({
+                summon,
+                clearSlot,
+                findSlot: (path) => slots.findIndex(s => s.file === path),
+                onLibraryChanged: NfcImport.onImported
+            });
+        }
     } else if (nfcBtn) {
         nfcBtn.style.display = 'none';
     }
@@ -93,6 +101,7 @@ async function init() {
     let connectionPollInterval = null;
 
     function handlePortalDisconnect() {
+        if (window.NfcPortal) NfcPortal.stop();
         if (connectionPollInterval) {
             clearInterval(connectionPollInterval);
             connectionPollInterval = null;
@@ -806,6 +815,8 @@ async function summon(file, name, imgSrc) {
                     if (r.ok) {
                         const b = await r.blob();
                         await StorageManager.saveFromServer(slot.file, b);
+                        // NFC Portal: write new progress to the real figure if it's on the phone
+                        if (window.NfcPortal) NfcPortal.onSlotSynced(slot.file, b);
                         // Decode Stats or Villain
                         const isStatable = slot.file.includes('Skylanders') || slot.file.includes('Creation Crystal') || slot.file.toLowerCase().includes('claw');
                         const isTrap = slot.file.includes('Trap Team/Trap') || slot.file.includes('Special Villain');
@@ -925,6 +936,7 @@ async function disconnect() {
         slots.map((slot, index) => slot.file ? forceManualSync(index) : Promise.resolve())
     );
 
+    if (window.NfcPortal) NfcPortal.stop();
     localStorage.removeItem('serverIp');
     window.location.href = 'index.html';
 }

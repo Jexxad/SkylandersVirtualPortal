@@ -19,15 +19,27 @@ import org.json.JSONObject;
 
 import java.io.IOException;
 import java.util.Arrays;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 
 /**
- * Reads a physical Skylanders figure (MIFARE Classic 1K) into the same
- * 1024-byte image format used by the app's .dump files.
+ * Reads and writes physical Skylanders figures (MIFARE Classic 1K) using the
+ * same 1024-byte image format as the app's .dump files.
  *
  * Every sector is protected by a Key A derived from the tag's 4-byte UID
  * (the CRC48 scheme Dolphin and Cemu use when they generate figures).
- * Sector trailers read back with Key A zeroed, so it is written back in
- * afterwards to give a dump identical to the tag's contents.
+ *
+ * Two modes:
+ *  - Scan: one-shot read for importing a figure.
+ *  - Live: behaves like a portal. Emits "placed" when a figure is read,
+ *    keeps the connection open and polls it, and emits "removed" when it
+ *    leaves the phone. While present, writeFigure() saves progress to it.
+ *
+ * Writes only touch data blocks in sectors 1-15. Sector 0 (identity) and the
+ * sector trailers (keys and access bits, which Skylanders lock anyway) are
+ * never written, so an interrupted write can always be redone.
  */
 public class SkylanderNfc extends CordovaPlugin implements NfcAdapter.ReaderCallback {
 
@@ -35,9 +47,34 @@ public class SkylanderNfc extends CordovaPlugin implements NfcAdapter.ReaderCall
     private static final int SECTORS = 16;
     private static final int BLOCKS_PER_SECTOR = 4;
     private static final int BLOCK_SIZE = 16;
+    private static final long POLL_MS = 400;
 
+    private enum Mode { NONE, SCAN, LIVE }
+
+    private Mode mode = Mode.NONE;
     private CallbackContext scanCallback;
+    private CallbackContext liveCallback;
     private boolean readerModeOn = false;
+
+    /** All tag I/O runs on this one thread so polls and writes never overlap. */
+    private final ScheduledExecutorService io = Executors.newSingleThreadScheduledExecutor();
+    private Present present;          // only touched on the io thread
+    private ScheduledFuture<?> pollTask;
+    private int pollFailures;         // consecutive failed presence checks
+
+    /** The figure currently on the phone in live mode. */
+    private static class Present {
+        final MifareClassic mfc;
+        final byte[] uid;
+        final String uidHex;
+        final byte[] dump;
+        Present(MifareClassic mfc, byte[] uid, byte[] dump) {
+            this.mfc = mfc;
+            this.uid = uid;
+            this.uidHex = toHex(Arrays.copyOf(uid, 4));
+            this.dump = dump;
+        }
+    }
 
     @Override
     public boolean execute(String action, JSONArray args, CallbackContext cb) throws JSONException {
@@ -51,6 +88,16 @@ public class SkylanderNfc extends CordovaPlugin implements NfcAdapter.ReaderCall
             case "stopScan":
                 stopScan();
                 cb.success();
+                return true;
+            case "startLive":
+                startLive(cb);
+                return true;
+            case "stopLive":
+                stopLive();
+                cb.success();
+                return true;
+            case "writeFigure":
+                writeFigure(args.getString(0), args.getString(1), cb);
                 return true;
             case "openSettings":
                 cordova.getActivity().startActivity(new Intent(Settings.ACTION_NFC_SETTINGS));
@@ -75,27 +122,218 @@ public class SkylanderNfc extends CordovaPlugin implements NfcAdapter.ReaderCall
         return cordova.getActivity().getPackageManager().hasSystemFeature("com.nxp.mifare");
     }
 
-    private void startScan(CallbackContext cb) {
-        Activity activity = cordova.getActivity();
-        NfcAdapter adapter = NfcAdapter.getDefaultAdapter(activity);
+    /** Returns false (and fails cb) if NFC can't be used right now. */
+    private boolean checkAdapter(CallbackContext cb) {
+        NfcAdapter adapter = NfcAdapter.getDefaultAdapter(cordova.getActivity());
         if (adapter == null) {
             fail(cb, "NO_NFC", "This device has no NFC reader.");
-            return;
+            return false;
         }
         if (!adapter.isEnabled()) {
             fail(cb, "NFC_DISABLED", "NFC is turned off. Turn it on in Android settings.");
-            return;
+            return false;
         }
+        return true;
+    }
+
+    // ---- Scan mode -------------------------------------------------------------
+
+    private void startScan(CallbackContext cb) {
+        if (!checkAdapter(cb)) return;
+        stopLive();
         CallbackContext previous;
         synchronized (this) {
             previous = scanCallback;
             scanCallback = cb;
+            mode = Mode.SCAN;
         }
         if (previous != null && previous != cb) {
             fail(previous, "CANCELLED", "Scan replaced by a new request.");
         }
         enableReaderMode();
     }
+
+    private void stopScan() {
+        CallbackContext pending;
+        synchronized (this) {
+            pending = scanCallback;
+            scanCallback = null;
+            if (mode == Mode.SCAN) mode = Mode.NONE;
+        }
+        if (pending != null) fail(pending, "CANCELLED", "Scan cancelled.");
+        if (mode == Mode.NONE) disableReaderMode();
+    }
+
+    // ---- Live mode -------------------------------------------------------------
+
+    private void startLive(CallbackContext cb) {
+        if (!checkAdapter(cb)) return;
+        stopScan();
+        CallbackContext previous;
+        synchronized (this) {
+            previous = liveCallback;
+            liveCallback = cb;
+            mode = Mode.LIVE;
+        }
+        if (previous != null && previous != cb) {
+            fail(previous, "CANCELLED", "Live portal restarted.");
+        }
+        enableReaderMode();
+        sendLive(event("ready"));
+    }
+
+    private void stopLive() {
+        CallbackContext pending;
+        synchronized (this) {
+            pending = liveCallback;
+            liveCallback = null;
+            if (mode == Mode.LIVE) mode = Mode.NONE;
+        }
+        io.execute(() -> dropPresent(false));
+        if (pending != null) fail(pending, "CANCELLED", "Live portal stopped.");
+        if (mode == Mode.NONE) disableReaderMode();
+    }
+
+    private void handleLiveTag(Tag tag) {
+        if (present != null) dropPresent(true);
+        Present p;
+        try {
+            p = readFigure(tag, true);
+        } catch (ScanError e) {
+            if (e.retryable) {
+                sendLive(retryEvent(e));
+            } else {
+                CallbackContext cb;
+                synchronized (this) {
+                    cb = liveCallback;
+                    liveCallback = null;
+                    mode = Mode.NONE;
+                }
+                disableReaderMode();
+                if (cb != null) fail(cb, e.code, e.getMessage());
+            }
+            return;
+        }
+        present = p;
+        pollFailures = 0;
+        try {
+            JSONObject o = event("placed");
+            o.put("uid", p.uidHex);
+            o.put("data", Base64.encodeToString(p.dump, Base64.NO_WRAP));
+            sendLive(o);
+        } catch (JSONException ignored) { }
+        pollTask = io.scheduleWithFixedDelay(this::poll, POLL_MS, POLL_MS, TimeUnit.MILLISECONDS);
+    }
+
+    /** Cheap presence check: unlock sector 0 and read block 0. */
+    private void poll() {
+        Present p = present;
+        if (p == null) return;
+        try {
+            if (!p.mfc.authenticateSectorWithKeyA(0, keyA(0, p.uid))) throw new IOException("auth");
+            p.mfc.readBlock(0);
+            pollFailures = 0;
+        } catch (IOException | RuntimeException e) {
+            // One glitch can happen while the figure is still there; two in a row means it's gone.
+            if (e instanceof TagLostException || ++pollFailures >= 2) dropPresent(true);
+        }
+    }
+
+    /** Must run on the io thread. */
+    private void dropPresent(boolean notify) {
+        if (pollTask != null) {
+            pollTask.cancel(false);
+            pollTask = null;
+        }
+        Present p = present;
+        present = null;
+        if (p == null) return;
+        try { p.mfc.close(); } catch (IOException ignored) { }
+        if (notify) {
+            try {
+                JSONObject o = event("removed");
+                o.put("uid", p.uidHex);
+                sendLive(o);
+            } catch (JSONException ignored) { }
+        }
+    }
+
+    private void writeFigure(String uidHex, String base64, CallbackContext cb) {
+        final byte[] data;
+        try {
+            data = Base64.decode(base64, Base64.DEFAULT);
+        } catch (IllegalArgumentException e) {
+            fail(cb, "BAD_DATA", "Invalid figure data.");
+            return;
+        }
+        io.execute(() -> {
+            Present p = present;
+            if (p == null) {
+                fail(cb, "NO_FIGURE", "No figure on the phone.");
+                return;
+            }
+            if (!p.uidHex.equalsIgnoreCase(uidHex)) {
+                fail(cb, "UID_MISMATCH", "A different figure is on the phone.");
+                return;
+            }
+            if (data.length != DUMP_SIZE) {
+                fail(cb, "BAD_DATA", "Figure data must be 1024 bytes.");
+                return;
+            }
+            // Sector 0 blocks 0-1 hold the UID and character ID, and they also
+            // feed the per-block encryption keys. If they differ, this data
+            // belongs to another figure and must never be written here.
+            for (int i = 0; i < 2 * BLOCK_SIZE; i++) {
+                if (data[i] != p.dump[i]) {
+                    fail(cb, "UID_MISMATCH", "This save belongs to a different figure.");
+                    return;
+                }
+            }
+            int written = 0;
+            try {
+                for (int sector = 1; sector < SECTORS; sector++) {
+                    boolean authed = false;
+                    int first = p.mfc.sectorToBlock(sector);
+                    for (int b = 0; b < BLOCKS_PER_SECTOR - 1; b++) { // skip trailer
+                        int block = first + b;
+                        int off = block * BLOCK_SIZE;
+                        byte[] want = Arrays.copyOfRange(data, off, off + BLOCK_SIZE);
+                        byte[] have = Arrays.copyOfRange(p.dump, off, off + BLOCK_SIZE);
+                        if (Arrays.equals(want, have)) continue;
+                        if (!authed) {
+                            if (!p.mfc.authenticateSectorWithKeyA(sector, keyA(sector, p.uid))) {
+                                throw new IOException("could not unlock sector " + sector);
+                            }
+                            authed = true;
+                        }
+                        p.mfc.writeBlock(block, want);
+                        byte[] check = p.mfc.readBlock(block);
+                        if (!Arrays.equals(check, want)) {
+                            throw new IOException("verify failed on block " + block);
+                        }
+                        System.arraycopy(want, 0, p.dump, off, BLOCK_SIZE);
+                        written++;
+                    }
+                }
+            } catch (TagLostException e) {
+                fail(cb, "TAG_LOST", "The figure was moved during the write. Put it back to finish saving.");
+                dropPresent(true);
+                return;
+            } catch (IOException | RuntimeException e) {
+                fail(cb, "WRITE_FAILED", "Write failed (" + e.getMessage() + "). Try again.");
+                return;
+            }
+            try {
+                JSONObject o = new JSONObject();
+                o.put("written", written);
+                cb.success(o);
+            } catch (JSONException e) {
+                cb.success();
+            }
+        });
+    }
+
+    // ---- Reader mode / lifecycle -----------------------------------------------
 
     private void enableReaderMode() {
         Activity activity = cordova.getActivity();
@@ -120,16 +358,6 @@ public class SkylanderNfc extends CordovaPlugin implements NfcAdapter.ReaderCall
         });
     }
 
-    private void stopScan() {
-        CallbackContext pending;
-        synchronized (this) {
-            pending = scanCallback;
-            scanCallback = null;
-        }
-        if (pending != null) fail(pending, "CANCELLED", "Scan cancelled.");
-        disableReaderMode();
-    }
-
     // Reader mode only works while the activity is in the foreground.
     @Override
     public void onPause(boolean multitasking) {
@@ -138,46 +366,65 @@ public class SkylanderNfc extends CordovaPlugin implements NfcAdapter.ReaderCall
 
     @Override
     public void onResume(boolean multitasking) {
-        boolean pending;
-        synchronized (this) { pending = scanCallback != null; }
-        if (pending) enableReaderMode();
+        boolean active;
+        synchronized (this) { active = mode != Mode.NONE; }
+        if (active) enableReaderMode();
     }
 
     @Override
     public void onDestroy() {
         stopScan();
+        stopLive();
+        io.shutdown();
     }
 
     /** Called on a binder thread when a tag enters the field. */
     @Override
     public void onTagDiscovered(Tag tag) {
+        Mode m;
+        synchronized (this) { m = mode; }
+        if (m == Mode.LIVE) {
+            io.execute(() -> handleLiveTag(tag));
+        } else if (m == Mode.SCAN) {
+            handleScanTag(tag);
+        }
+    }
+
+    private void handleScanTag(Tag tag) {
         CallbackContext cb;
         synchronized (this) { cb = scanCallback; }
         if (cb == null) return;
-
         try {
-            JSONObject result = readFigure(tag);
+            Present p = readFigure(tag, false);
             synchronized (this) {
                 if (scanCallback != cb) return; // cancelled while reading
                 scanCallback = null;
+                mode = Mode.NONE;
             }
             disableReaderMode();
-            cb.success(result);
+            JSONObject o = new JSONObject();
+            o.put("uid", p.uidHex);
+            o.put("data", Base64.encodeToString(p.dump, Base64.NO_WRAP));
+            cb.success(o);
         } catch (ScanError e) {
             if (e.retryable) {
-                // Keep listening; just tell the UI what went wrong.
-                sendRetry(cb, e);
+                sendKeep(cb, retryEvent(e));
             } else {
                 synchronized (this) {
-                    if (scanCallback == cb) scanCallback = null;
+                    if (scanCallback == cb) { scanCallback = null; mode = Mode.NONE; }
                 }
                 disableReaderMode();
                 fail(cb, e.code, e.getMessage());
             }
+        } catch (JSONException e) {
+            fail(cb, "READ_FAILED", e.getMessage());
         }
     }
 
-    private JSONObject readFigure(Tag tag) throws ScanError {
+    // ---- Reading -----------------------------------------------------------------
+
+    /** Reads all 16 sectors. If keepOpen, the connection stays open for polling/writes. */
+    private Present readFigure(Tag tag, boolean keepOpen) throws ScanError {
         byte[] uid = tag.getId();
         MifareClassic mfc = null;
         try {
@@ -200,6 +447,7 @@ public class SkylanderNfc extends CordovaPlugin implements NfcAdapter.ReaderCall
         }
 
         byte[] dump = new byte[DUMP_SIZE];
+        boolean ok = false;
         try {
             mfc.connect();
             mfc.setTimeout(1000);
@@ -218,23 +466,18 @@ public class SkylanderNfc extends CordovaPlugin implements NfcAdapter.ReaderCall
                 // Key A is never readable; put it back so the dump matches the tag.
                 System.arraycopy(key, 0, dump, (first + 3) * BLOCK_SIZE, 6);
             }
+            ok = true;
         } catch (TagLostException e) {
             throw new ScanError("TAG_LOST",
                     "The figure moved away too soon. Hold it still against the phone.", true);
         } catch (IOException e) {
             throw new ScanError("READ_FAILED", "Read error (" + e.getMessage() + "). Try again.", true);
         } finally {
-            try { mfc.close(); } catch (IOException ignored) { }
+            if (!ok || !keepOpen) {
+                try { mfc.close(); } catch (IOException ignored) { }
+            }
         }
-
-        try {
-            JSONObject o = new JSONObject();
-            o.put("uid", toHex(Arrays.copyOf(uid, 4)));
-            o.put("data", Base64.encodeToString(dump, Base64.NO_WRAP));
-            return o;
-        } catch (JSONException e) {
-            throw new ScanError("READ_FAILED", e.getMessage(), false);
-        }
+        return new Present(mfc, uid, dump);
     }
 
     // ---- Key derivation ----------------------------------------------------
@@ -273,16 +516,32 @@ public class SkylanderNfc extends CordovaPlugin implements NfcAdapter.ReaderCall
         return sb.toString();
     }
 
-    private static void sendRetry(CallbackContext cb, ScanError e) {
+    private static JSONObject event(String name) {
+        JSONObject o = new JSONObject();
+        try { o.put("event", name); } catch (JSONException ignored) { }
+        return o;
+    }
+
+    private static JSONObject retryEvent(ScanError e) {
+        JSONObject o = event("retry");
         try {
-            JSONObject o = new JSONObject();
             o.put("retry", true);
             o.put("code", e.code);
             o.put("message", e.getMessage());
-            PluginResult r = new PluginResult(PluginResult.Status.OK, o);
-            r.setKeepCallback(true);
-            cb.sendPluginResult(r);
         } catch (JSONException ignored) { }
+        return o;
+    }
+
+    private void sendLive(JSONObject o) {
+        CallbackContext cb;
+        synchronized (this) { cb = liveCallback; }
+        if (cb != null) sendKeep(cb, o);
+    }
+
+    private static void sendKeep(CallbackContext cb, JSONObject o) {
+        PluginResult r = new PluginResult(PluginResult.Status.OK, o);
+        r.setKeepCallback(true);
+        cb.sendPluginResult(r);
     }
 
     private static void fail(CallbackContext cb, String code, String message) {
