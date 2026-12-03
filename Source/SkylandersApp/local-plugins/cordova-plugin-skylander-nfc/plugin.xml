@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plugin xmlns="http://apache.org/cordova/ns/plugins/1.0"
+        xmlns:android="http://schemas.android.com/apk/res/android"
+        id="cordova-plugin-skylander-nfc"
+        version="1.0.0">
+    <name>Skylander NFC</name>
+    <description>Reads physical Skylanders figures over NFC into .dump images.</description>
+    <license>MIT</license>
+
+    <js-module src="www/skylanderNfc.js" name="SkylanderNfc">
+        <clobbers target="SkylanderNfc" />
+    </js-module>
+
+    <platform name="android">
+        <config-file target="res/xml/config.xml" parent="/*">
+            <feature name="SkylanderNfc">
+                <param name="android-package" value="com.virtport.skylandernfc.SkylanderNfc" />
+                <param name="onload" value="true" />
+            </feature>
+        </config-file>
+
+        <config-file target="AndroidManifest.xml" parent="/manifest">
+            <uses-permission android:name="android.permission.NFC" />
+            <!-- Not required, so the app still installs on phones without NFC. -->
+            <uses-feature android:name="android.hardware.nfc" android:required="false" />
+        </config-file>
+
+        <source-file src="src/android/SkylanderNfc.java" target-dir="src/com/virtport/skylandernfc" />
+    </platform>
+</plugin>

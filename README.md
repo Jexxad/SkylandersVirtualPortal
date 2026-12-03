@@ -15,6 +15,7 @@ By running a custom build of **Cemu** and the **VirtPort Android App**, your And
 - **📂 Preloaded Library**: The app comes preloaded with the entire collection of Skylander `.dump` files. No need to manually download or transfer any files!
 - **🔄 Progress Saving**: Experience, Gold, and Upgrades are automatically saved back to your `.dump` files just like the real figures!
 - **📤 QR Sharing**: Send your fully upgraded Skylanders or custom Creation Crystals to friends instantly via compressed QR codes.
+- **📡 Real Figure Import (NFC)**: Tap a physical Skylander on the back of your phone to read it and bring its level, gold, upgrades and nickname into the app.
 
 ---
 
@@ -39,11 +40,23 @@ You can find the compiled Cemu build and the Android APK in the **[Releases](../
 3. Tap on your PC's IP address when it appears.
 4. You will see the main Portal interface. Tap any slot to add a Skylander from your library. The Skylander will instantly appear in the game!
 
+### Importing Your Real Figures (NFC)
+1. Turn on NFC on your phone.
+2. Tap **📡 Import Real Figure (NFC)** on the start screen, or the **📡** button in the portal screen's top bar.
+3. Hold the figure flat against the back of the phone (where the NFC antenna is) until it reads, usually a second or two.
+4. The app recognises the figure and shows its level and gold. Choose **Save as new copy** to keep it next to the library version, or **Replace** to overwrite the library version. If you scan the same figure again later, the app offers to update the copy you saved last time.
+
+> **Phone compatibility:** Skylanders figures use MIFARE Classic tags, which need an NXP NFC chip. Most Samsung phones can read them. Many Google Pixel and other phones with non-NXP NFC chips can't, and the app will tell you if yours is one of them.
+>
+> Importing only reads the figure. Nothing is ever written back to your physical toy.
+
 ---
 
 ## 🛠️ Repository Structure
 
 - **`/SkylandersApp/`** - The Cordova source code for the Android Application.
+  - `local-plugins/cordova-plugin-skylander-nfc/` - Native Android plugin that reads figures over NFC (derives each sector's key from the tag UID and returns a 1024-byte `.dump`).
+  - `tools/build-figure-index.js` - Regenerates `www/assets/dump/figure_index.json` (figure ID → library file), used to recognise scanned figures. Re-run it after adding or renaming dumps.
 - **`/Cemu/`** - The modified Cemu source code (C++) containing the custom EmulatedUSBDevice server logic.
 
 ---
@@ -70,7 +83,6 @@ If you want to compile VirtPort for a more updated version of Cemu, follow these
 
 ## 🚀 Upcoming Features (TODO)
 
-- **📡 Real Skylander Scanning**: Use your phone's NFC reader to scan your real physical Skylanders and import their progress directly into the app.
 - **🏆 In-App Achievements**: A complete achievement system to track your progress and unlock rewards within the app.
 - **⚡ Lite Mode**: An optimized, lightweight rendering mode to ensure perfectly smooth performance on older or lower-end Android devices.
 - **🐬 Dolphin Emulator Support**: Bring VirtPort to Nintendo Wii by integrating with the Dolphin Emulator.

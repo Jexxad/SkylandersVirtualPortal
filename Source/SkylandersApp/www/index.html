@@ -34,6 +34,7 @@
                 <button class="action-btn" style="background: rgba(255, 150, 0, 0.8);" onclick="window.location.href='share.html'">📤 Send (QR)</button>
                 <button class="action-btn" style="background: rgba(0, 255, 100, 0.4);" onclick="scanQR()">📷 Receive (QR)</button>
             </div>
+            <button id="nfc-import-btn" class="action-btn" style="background: rgba(30, 144, 255, 0.5); max-width: 320px;" onclick="NfcImport.open()">📡 Import Real Figure (NFC)</button>
         </div>
     </div>
 
@@ -44,6 +45,7 @@
     <script src="js/pako.min.js"></script>
     <script src="js/storage.js"></script>
     <script src="js/scanner.js"></script>
+    <script src="js/nfc-import.js"></script>
     <script>
         let scanInterval = null;
         let foundServers = new Set();
@@ -187,6 +189,9 @@
             }
             if (window.plugins && window.plugins.insomnia) {
                 window.plugins.insomnia.keepAwake();
+            }
+            if (!window.NfcImport || !NfcImport.isAvailable()) {
+                document.getElementById('nfc-import-btn').style.display = 'none';
             }
             startContinuousScan();
         });

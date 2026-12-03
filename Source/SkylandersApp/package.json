@@ -21,6 +21,7 @@
     "cordova-plugin-fullscreen": "^1.3.0",
     "cordova-plugin-insomnia": "github:EddyVerbruggen/Insomnia-PhoneGap-Plugin",
     "cordova-plugin-networkinterface": "^2.2.0",
+    "cordova-plugin-skylander-nfc": "file:local-plugins/cordova-plugin-skylander-nfc",
     "cronapp-cordova-plugin-barcodescanner": "^4.4.7",
     "express": "^5.1.0"
   },
@@ -40,7 +41,8 @@
       "cordova-plugin-insomnia": {},
       "cronapp-cordova-plugin-barcodescanner": {
         "ANDROID_SUPPORT_V4_VERSION": "27.+"
-      }
+      },
+      "cordova-plugin-skylander-nfc": {}
     }
   },
   "dependencies": {

@@ -74,6 +74,18 @@ async function init() {
     allFiles = StorageManager.fileList;
     renderGrid();
 
+    // NFC import of real figures
+    const nfcBtn = document.getElementById('nfc-btn');
+    if (window.NfcImport && NfcImport.isAvailable()) {
+        NfcImport.isFileInUse = (path) => slots.some(s => s.file === path);
+        NfcImport.onImported = () => {
+            allFiles = StorageManager.fileList;
+            renderGrid();
+        };
+    } else if (nfcBtn) {
+        nfcBtn.style.display = 'none';
+    }
+
     // Connection failure tracking
     let consecutiveFailures = 0;
     const MAX_FAILURES = 3;
@@ -180,6 +192,10 @@ function goBack() {
 }
 
 function onBackKeyDown(e) {
+    if (window.NfcImport && NfcImport.isOpen()) {
+        e.preventDefault(); // the NFC overlay handles its own back press
+        return;
+    }
     if (currentNavPath.length > 0) {
         e.preventDefault();
         goBack();

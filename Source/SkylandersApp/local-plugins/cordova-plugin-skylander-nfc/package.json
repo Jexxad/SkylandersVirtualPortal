@@ -1,0 +1,11 @@
+{
+  "name": "cordova-plugin-skylander-nfc",
+  "version": "1.0.0",
+  "description": "Reads physical Skylanders figures (MIFARE Classic 1K) over Android NFC and returns a 1024-byte .dump image.",
+  "cordova": {
+    "id": "cordova-plugin-skylander-nfc",
+    "platforms": ["android"]
+  },
+  "keywords": ["ecosystem:cordova", "cordova-android", "nfc", "skylanders"],
+  "license": "MIT"
+}
