@@ -105,6 +105,8 @@ If you want to compile VirtPort for a more updated version of Cemu, follow these
 
 ## ⚖️ Credits & Copyright Attribution
 
+VirtPort was originally created by [TonyHacker03](https://github.com/TonyHacker03/SkylandersVirtualPortal). This repository adds the NFC Portal (real figure support).
+
 **VirtPort** relies on a custom fork of **Cemu**, the incredible open-source Wii U emulator.
 
 - **Cemu** is created and maintained by the Cemu Team (Exzap and contributors).
