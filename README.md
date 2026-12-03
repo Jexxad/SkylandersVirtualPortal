@@ -55,7 +55,7 @@ If a figure's progress on the toy and in the app have drifted apart (for example
 
 ### Importing a Figure Without Playing
 1. Turn on NFC on your phone.
-2. Tap **📡 Import Real Figure (NFC)** on the start screen, or the **📡** button in the portal screen's top bar.
+2. Tap **📡 Import Real Figure (NFC)** on the start screen, or tap **📡** in the portal screen's top bar and choose **Import a figure instead**.
 3. Hold the figure flat against the back of the phone (where the NFC antenna is) until it reads, usually a second or two.
 4. The app recognises the figure and shows its level and gold. Choose **Save as new copy** to keep it next to the library version, or **Replace** to overwrite the library version. If you scan the same figure again later, the app offers to update the copy you saved last time.
 
