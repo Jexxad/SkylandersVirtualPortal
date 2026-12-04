@@ -1,7 +1,7 @@
 {
   "name": "com.sky.portal",
   "displayName": "VirtPort",
-  "version": "2.2.2",
+  "version": "2.2.3",
   "description": "A sample Apache Cordova application that responds to the deviceready event.",
   "main": "index.js",
   "scripts": {
