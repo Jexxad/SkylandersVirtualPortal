@@ -85,19 +85,22 @@
                 }
                 active = true;
                 updateBar('Waiting for a figure. Put one on the back of your phone.');
-                SkylanderNfc.startLive((ev) => {
-                    queue = queue.then(() => onEvent(ev)).catch((e) => {
-                        console.error('NFC portal error', e);
-                        updateBar('Error: ' + (e && e.message ? e.message : e));
-                    });
-                }, (err) => {
-                    const wasActive = active;
-                    active = false;
-                    current = null;
-                    updateBar();
-                    if (wasActive && err && err.code !== 'CANCELLED') {
-                        alert('NFC Portal stopped: ' + (err.message || err));
-                    }
+                H().loadBlock0s().then((known) => {
+                    if (!active) return;
+                    SkylanderNfc.startLive((ev) => {
+                        queue = queue.then(() => onEvent(ev)).catch((e) => {
+                            console.error('NFC portal error', e);
+                            updateBar('Error: ' + (e && e.message ? e.message : e));
+                        });
+                    }, (err) => {
+                        const wasActive = active;
+                        active = false;
+                        current = null;
+                        updateBar();
+                        if (wasActive && err && err.code !== 'CANCELLED') {
+                            alert('NFC Portal stopped: ' + (err.message || err));
+                        }
+                    }, known);
                 });
             }, (err) => alert('Could not check the NFC reader: ' + (err && err.message ? err.message : err)));
         },

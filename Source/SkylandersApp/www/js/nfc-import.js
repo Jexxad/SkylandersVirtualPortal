@@ -9,10 +9,12 @@
  */
 (function () {
     const INDEX_URL = 'assets/dump/figure_index.json';
+    const BLOCK0_URL = 'assets/dump/figure_block0.json';
     const UID_MAP_KEY = 'nfcFigureMap'; // tag UID -> library path it was last saved to
     const UNKNOWN_FOLDER = 'Scanned';
 
     let figureIndex = null;
+    let block0s = null;
     let overlay = null;
     let body = null;
     let scanning = false;
@@ -101,7 +103,11 @@
 
         scanning = true;
         const token = ++scanToken;
-        SkylanderNfc.startScan((res) => {
+        loadBlock0s().then((known) => {
+            if (token !== scanToken) return;
+            SkylanderNfc.startScan(onResult, onError, known);
+        });
+        const onResult = (res) => {
             if (token !== scanToken) return;
             if (res && res.retry) {
                 setStatus(res.message, true);
@@ -109,14 +115,15 @@
             }
             scanning = false;
             handleRead(res).catch((e) => showError('Import failed: ' + errText(e)));
-        }, (err) => {
+        };
+        const onError = (err) => {
             if (token !== scanToken) return;
             scanning = false;
             if (err && err.code === 'CANCELLED') return;
             showError(errText(err), [
                 { label: 'Try Again', cls: 'nfc-primary', onClick: () => NfcImport.open() }
             ]);
-        });
+        };
     }
 
     function stopScan() {
@@ -141,7 +148,7 @@
         const index = await loadIndex();
         const candidates = index[charId + ':' + variant] || index[charId + ':0'] || [];
 
-        const scan = { uid, charId, variant, blob, bytes };
+        const scan = { uid, charId, variant, blob, bytes, remapped: !!res.remapped };
         if (candidates.length === 0) {
             return showUnknown(scan);
         }
@@ -208,6 +215,7 @@
                     <span class="stat-badge">${Number(stats.xp).toLocaleString()} XP</span>
                 </div>` : ''}
                 <div class="nfc-figure-uid">Tag ${esc(scan.uid)}</div>
+                ${scan.remapped ? `<p class="nfc-hint">This card is a copy that kept its own ID, so the app is using the original figure's ID instead. It works in the app, but a real portal won't read it.</p>` : ''}
             </div>
             <label class="nfc-label" for="nfc-copy-name">Name for a new copy</label>
             <input id="nfc-copy-name" class="nfc-input" type="text" maxlength="30" value="${esc(defaultSuffix)}">
@@ -280,6 +288,16 @@
         if (!res.ok) throw new Error('figure index missing');
         figureIndex = await res.json();
         return figureIndex;
+    }
+
+    /** Block 0s of every shipped dump, for reading copied cards. Never fails. */
+    async function loadBlock0s() {
+        if (block0s) return block0s;
+        try {
+            const res = await fetch(BLOCK0_URL);
+            if (res.ok) block0s = await res.json();
+        } catch (e) { /* copied-card lookups just won't run */ }
+        return block0s;
     }
 
     function loadUidMap() {
@@ -414,7 +432,7 @@
 
     // Shared with nfc-portal.js
     NfcImport.helpers = {
-        base64ToBytes, bytesToBase64, toHex, loadIndex, ensureStorage, readStats,
+        base64ToBytes, bytesToBase64, toHex, loadIndex, loadBlock0s, ensureStorage, readStats,
         loadUidMap, rememberUid, uniqueClonePath, displayName, imagePath, sanitize, esc,
         UNKNOWN_FOLDER
     };

@@ -37,6 +37,14 @@ import java.util.concurrent.TimeUnit;
  *    keeps the connection open and polls it, and emits "removed" when it
  *    leaves the phone. While present, writeFigure() saves progress to it.
  *
+ * Cards people write themselves from a .dump (blank "S50" cards flashed with
+ * MIFARE Classic Tool) don't always take the dump's UID. Their sectors are then
+ * locked with keys made from the original figure's UID, not the card's. For
+ * those, the app passes in the block 0 of every dump it ships, and the reader
+ * tries the ones with the same character ID until a key fits. The figure is
+ * then reported with the original block 0, because the game derives its save
+ * encryption keys from it.
+ *
  * Writes only touch data blocks in sectors 1-15. Sector 0 (identity) and the
  * sector trailers (keys and access bits, which Skylanders lock anyway) are
  * never written, so an interrupted write can always be redone.
@@ -48,6 +56,11 @@ public class SkylanderNfc extends CordovaPlugin implements NfcAdapter.ReaderCall
     private static final int BLOCKS_PER_SECTOR = 4;
     private static final int BLOCK_SIZE = 16;
     private static final long POLL_MS = 400;
+    private static final byte[] DEFAULT_KEY = {
+            (byte) 0xFF, (byte) 0xFF, (byte) 0xFF, (byte) 0xFF, (byte) 0xFF, (byte) 0xFF };
+
+    /** "charId:variant" -> block 0 (hex) of each shipped dump with that ID. */
+    private volatile JSONObject knownFigures;
 
     private enum Mode { NONE, SCAN, LIVE }
 
@@ -65,14 +78,16 @@ public class SkylanderNfc extends CordovaPlugin implements NfcAdapter.ReaderCall
     /** The figure currently on the phone in live mode. */
     private static class Present {
         final MifareClassic mfc;
-        final byte[] uid;
-        final String uidHex;
-        final byte[] dump;
-        Present(MifareClassic mfc, byte[] uid, byte[] dump) {
+        final String uidHex;      // the card's real UID
+        final byte[] dump;        // what the game sees (original block 0 for remapped copies)
+        final byte[][] keys;      // Key A that opened each sector
+        final boolean remapped;   // a copied card whose UID didn't match its dump
+        Present(MifareClassic mfc, byte[] uid, byte[] dump, byte[][] keys, boolean remapped) {
             this.mfc = mfc;
-            this.uid = uid;
             this.uidHex = toHex(Arrays.copyOf(uid, 4));
             this.dump = dump;
+            this.keys = keys;
+            this.remapped = remapped;
         }
     }
 
@@ -83,6 +98,7 @@ public class SkylanderNfc extends CordovaPlugin implements NfcAdapter.ReaderCall
                 cb.success(status());
                 return true;
             case "startScan":
+                setKnownFigures(args);
                 startScan(cb);
                 return true;
             case "stopScan":
@@ -90,6 +106,7 @@ public class SkylanderNfc extends CordovaPlugin implements NfcAdapter.ReaderCall
                 cb.success();
                 return true;
             case "startLive":
+                setKnownFigures(args);
                 startLive(cb);
                 return true;
             case "stopLive":
@@ -106,6 +123,11 @@ public class SkylanderNfc extends CordovaPlugin implements NfcAdapter.ReaderCall
             default:
                 return false;
         }
+    }
+
+    private void setKnownFigures(JSONArray args) {
+        JSONObject known = args.optJSONObject(0);
+        if (known != null) knownFigures = known;
     }
 
     private JSONObject status() throws JSONException {
@@ -220,6 +242,7 @@ public class SkylanderNfc extends CordovaPlugin implements NfcAdapter.ReaderCall
             JSONObject o = event("placed");
             o.put("uid", p.uidHex);
             o.put("data", Base64.encodeToString(p.dump, Base64.NO_WRAP));
+            o.put("remapped", p.remapped);
             sendLive(o);
         } catch (JSONException ignored) { }
         pollTask = io.scheduleWithFixedDelay(this::poll, POLL_MS, POLL_MS, TimeUnit.MILLISECONDS);
@@ -230,7 +253,7 @@ public class SkylanderNfc extends CordovaPlugin implements NfcAdapter.ReaderCall
         Present p = present;
         if (p == null) return;
         try {
-            if (!authenticate(p.mfc, 0, keyA(0, p.uid))) throw new IOException("auth");
+            if (!authenticate(p.mfc, 0, p.keys[0])) throw new IOException("auth");
             p.mfc.readBlock(0);
             pollFailures = 0;
         } catch (IOException | RuntimeException e) {
@@ -301,7 +324,7 @@ public class SkylanderNfc extends CordovaPlugin implements NfcAdapter.ReaderCall
                         byte[] have = Arrays.copyOfRange(p.dump, off, off + BLOCK_SIZE);
                         if (Arrays.equals(want, have)) continue;
                         if (!authed) {
-                            if (!authenticate(p.mfc, sector, keyA(sector, p.uid))) {
+                            if (!authenticate(p.mfc, sector, p.keys[sector])) {
                                 throw new IOException("could not unlock sector " + sector);
                             }
                             authed = true;
@@ -405,6 +428,7 @@ public class SkylanderNfc extends CordovaPlugin implements NfcAdapter.ReaderCall
             JSONObject o = new JSONObject();
             o.put("uid", p.uidHex);
             o.put("data", Base64.encodeToString(p.dump, Base64.NO_WRAP));
+            o.put("remapped", p.remapped);
             cb.success(o);
         } catch (ScanError e) {
             if (e.retryable) {
@@ -447,26 +471,46 @@ public class SkylanderNfc extends CordovaPlugin implements NfcAdapter.ReaderCall
         }
 
         byte[] dump = new byte[DUMP_SIZE];
+        byte[][] keys = new byte[SECTORS][];
+        byte[] keyUid = uid;       // UID the sector keys come from
+        byte[] originalBlock0 = null;
         boolean ok = false;
         try {
             mfc.connect();
             mfc.setTimeout(1000);
             for (int sector = 0; sector < SECTORS; sector++) {
-                byte[] key = keyA(sector, uid);
-                if (!authenticate(mfc, sector, key)) {
-                    if (sector == 0 && !hasMifareClassicSupport()) {
-                        // Sector 0 uses the same fixed key on every figure, so failing here on a
-                        // phone without an NXP chip means the phone can't do MIFARE Classic auth.
-                        throw new ScanError("MIFARE_UNSUPPORTED",
-                                "Your phone found the figure but can't unlock it. Its NFC chip doesn't support "
-                                        + "MIFARE Classic, which Skylanders figures use. Most Samsung phones do.",
-                                false);
+                byte[] key = keyA(sector, keyUid);
+                boolean opened = authenticate(mfc, sector, key);
+                if (!opened && sector == 0 && !hasMifareClassicSupport()) {
+                    // Sector 0 uses the same fixed key on every figure, so failing here on a
+                    // phone without an NXP chip means the phone can't do MIFARE Classic auth.
+                    throw new ScanError("MIFARE_UNSUPPORTED",
+                            "Your phone found the figure but can't unlock it. Its NFC chip doesn't support "
+                                    + "MIFARE Classic, which Skylanders figures use. Most Samsung phones do.",
+                            false);
+                }
+                if (!opened && sector == 1) {
+                    // A copied card that kept its own UID: find the dump it was written from.
+                    byte[] block0 = findSourceBlock0(mfc, uid, dump);
+                    if (block0 != null) {
+                        originalBlock0 = block0;
+                        keyUid = Arrays.copyOf(block0, 4);
+                        key = keyA(sector, keyUid);
+                        opened = true;
                     }
+                }
+                if (!opened && tryKey(mfc, sector, DEFAULT_KEY)) {
+                    // Blank cards ship with FFFFFFFFFFFF; a half-finished write can leave it.
+                    key = DEFAULT_KEY;
+                    opened = true;
+                }
+                if (!opened) {
                     throw new ScanError("AUTH_FAILED", sector == 0
                             ? "Couldn't unlock the figure. Lay it flat in the middle of the back of the phone and hold it still."
-                            : "Couldn't unlock part of the figure (sector " + sector
-                                    + "). It may not be a genuine Skylanders figure.", true);
+                            : "Couldn't unlock part of the figure (sector " + sector + "). If it's a card you wrote "
+                                    + "yourself, the write may not have finished. Try writing it again.", true);
                 }
+                keys[sector] = key;
                 int first = mfc.sectorToBlock(sector);
                 for (int b = 0; b < BLOCKS_PER_SECTOR; b++) {
                     byte[] block = mfc.readBlock(first + b);
@@ -475,6 +519,7 @@ public class SkylanderNfc extends CordovaPlugin implements NfcAdapter.ReaderCall
                 // Key A is never readable; put it back so the dump matches the tag.
                 System.arraycopy(key, 0, dump, (first + 3) * BLOCK_SIZE, 6);
             }
+            if (originalBlock0 != null) System.arraycopy(originalBlock0, 0, dump, 0, BLOCK_SIZE);
             ok = true;
         } catch (TagLostException e) {
             throw new ScanError("TAG_LOST",
@@ -486,7 +531,37 @@ public class SkylanderNfc extends CordovaPlugin implements NfcAdapter.ReaderCall
                 try { mfc.close(); } catch (IOException ignored) { }
             }
         }
-        return new Present(mfc, uid, dump);
+        return new Present(mfc, uid, dump, keys, originalBlock0 != null);
+    }
+
+    /**
+     * Sector 0 has already been read into dump. Tries the sector 1 key of every
+     * shipped dump with the same character and variant ID, and returns the
+     * block 0 of the one that unlocks it (sector 1 is left authenticated).
+     */
+    private byte[] findSourceBlock0(MifareClassic mfc, byte[] uid, byte[] dump) throws IOException {
+        JSONObject known = knownFigures;
+        if (known == null) return null;
+        int charId = (dump[0x10] & 0xFF) | ((dump[0x11] & 0xFF) << 8);
+        int variant = (dump[0x1C] & 0xFF) | ((dump[0x1D] & 0xFF) << 8);
+        JSONArray list = known.optJSONArray(charId + ":" + variant);
+        if (list == null) return null;
+        for (int i = 0; i < list.length(); i++) {
+            byte[] block0 = fromHex(list.optString(i, ""));
+            if (block0 == null || block0.length != BLOCK_SIZE) continue;
+            if (Arrays.equals(Arrays.copyOf(block0, 4), Arrays.copyOf(uid, 4))) continue;
+            if (tryKey(mfc, 1, keyA(1, block0))) return block0;
+        }
+        return null;
+    }
+
+    /** One authentication attempt; reconnects after a failure so the next one can run. */
+    private static boolean tryKey(MifareClassic mfc, int sector, byte[] key) throws IOException {
+        if (mfc.authenticateSectorWithKeyA(sector, key)) return true;
+        try { mfc.close(); } catch (IOException ignored) { }
+        mfc.connect();
+        mfc.setTimeout(1000);
+        return false;
     }
 
     /**
@@ -538,6 +613,18 @@ public class SkylanderNfc extends CordovaPlugin implements NfcAdapter.ReaderCall
         StringBuilder sb = new StringBuilder();
         for (byte x : b) sb.append(String.format("%02X", x));
         return sb.toString();
+    }
+
+    private static byte[] fromHex(String hex) {
+        if (hex.length() % 2 != 0) return null;
+        byte[] out = new byte[hex.length() / 2];
+        for (int i = 0; i < out.length; i++) {
+            int hi = Character.digit(hex.charAt(i * 2), 16);
+            int lo = Character.digit(hex.charAt(i * 2 + 1), 16);
+            if (hi < 0 || lo < 0) return null;
+            out[i] = (byte) ((hi << 4) | lo);
+        }
+        return out;
     }
 
     private static JSONObject event(String name) {
