@@ -1,3 +1,5 @@
+<p align="center"><img src="Source/SkylandersApp/www/assets/icon.png" alt="VirtPort icon" width="180"></p>
+
 # VirtPort
 
 VirtPort turns an Android phone into a Skylanders Portal of Power for Cemu, the Wii U emulator. You run a modified Cemu build on your PC, open the app on your phone, and the two talk over Wi-Fi. Placing a Skylander in the app puts it on the portal in-game.
