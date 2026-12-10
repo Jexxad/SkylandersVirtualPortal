@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#0b0c0f">
     <title>VirtPort</title>
-    <link rel="stylesheet" href="css/app.css?v=10">
+    <link rel="stylesheet" href="css/app.css?v=11">
 </head>
 <body>
     <div id="loading-overlay">
@@ -43,7 +43,7 @@
                 <i data-icon="search" data-size="16"></i>
                 <input type="text" id="search-bar" placeholder="Search">
             </div>
-            <button id="nfc-btn" aria-label="NFC portal" onclick="NfcPortal.menu()"><i data-icon="nfc"></i></button>
+            <button id="nfc-btn" aria-label="NFC portal" onclick="NfcPortal.menu()"><img class="nfc-btn-img" src="assets/portal.png" alt=""></button>
             <button id="disconnect-btn" aria-label="Disconnect" onclick="disconnect()"><i data-icon="exit"></i></button>
         </div>
 
@@ -72,7 +72,7 @@
     <script src="js/decoder.js?v=4"></script>
     <script src="js/storage.js?v=4"></script>
     <script src="js/nfc-import.js?v=4"></script>
-    <script src="js/nfc-portal.js?v=3"></script>
+    <script src="js/nfc-portal.js?v=4"></script>
     <script src="js/app.js?v=9"></script>
 </body>
 </html>

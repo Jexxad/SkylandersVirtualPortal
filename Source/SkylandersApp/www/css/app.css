@@ -144,6 +144,8 @@ input { font: inherit; -webkit-user-select: text; user-select: text; }
 #back-btn:active, #nfc-btn:active, #disconnect-btn:active { background: var(--surface-2); color: var(--text); }
 #disconnect-btn:active { color: var(--danger); }
 #nfc-btn.nfc-btn-live { color: var(--success); background: var(--success-soft); }
+.nfc-btn-img { width: 32px; height: 32px; object-fit: contain; }
+.nfc-portal-art { display: block; width: 160px; height: auto; margin: 4px auto 0; }
 
 #breadcrumb-container {
     flex: 1;

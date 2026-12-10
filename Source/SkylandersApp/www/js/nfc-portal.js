@@ -44,7 +44,7 @@
             }
             const esc = H().esc;
             NfcImport.showPanel(`
-                <div class="nfc-pulse nfc-pulse-small"><div class="nfc-pulse-core">${Icons.svg('nfc', 20)}</div></div>
+                <img class="nfc-portal-art" src="assets/portal.png" alt="">
                 <p class="nfc-lead">NFC Portal</p>
                 <p class="nfc-hint">Use your phone like a real Portal of Power. Put a figure on the back of your phone to bring it into the game, and take it off to remove it.</p>
                 <label class="nfc-check">
