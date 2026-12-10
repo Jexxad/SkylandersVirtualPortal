@@ -390,7 +390,7 @@ input { font: inherit; -webkit-user-select: text; user-select: text; }
     box-shadow: 0 0 0 4px var(--accent-soft);
 }
 .slot.active[style*="--slot-glow:"] {
-    box-shadow: 0 0 14px 2px var(--slot-glow);
+    box-shadow: none;
 }
 
 /* ---------- Ambient element light ---------- */
@@ -404,14 +404,13 @@ body::before {
     z-index: -1;
     pointer-events: none;
     background: var(--glow, none);
-    -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.32), transparent 75%);
-    mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.32), transparent 75%);
+    -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.18), transparent 55%);
+    mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.18), transparent 55%);
     opacity: 0;
     transition: opacity 0.8s ease;
 }
 #portal-container { position: relative; }
-#portal-container::before,
-#portal-container::after {
+#portal-container::before {
     content: '';
     position: absolute;
     left: 0;
@@ -423,16 +422,10 @@ body::before {
     opacity: 0;
     transition: opacity 0.8s ease;
 }
-#portal-container::after {
-    top: -14px;
-    height: 28px;
-    filter: blur(14px);
-}
 body.glow-on::before,
 body.glow-on #portal-container::before { opacity: 1; }
-body.glow-on #portal-container::after { opacity: 0.7; }
 @media (prefers-reduced-motion: reduce) {
-    body::before, #portal-container::before, #portal-container::after { transition: none; }
+    body::before, #portal-container::before { transition: none; }
 }
 .slot-img {
     width: 100%;
