@@ -25,8 +25,12 @@ const ELEMENT_COLORS = {
 };
 
 // The element is a folder in the library path, e.g. "Giants/Skylanders/Fire/Eruptor.dump".
+function elementOf(file) {
+    return (file && file.split('/').find((part) => ELEMENT_COLORS[part])) || null;
+}
+
 function elementColor(file) {
-    const el = file && file.split('/').find((part) => ELEMENT_COLORS[part]);
+    const el = elementOf(file);
     return el ? ELEMENT_COLORS[el] : null;
 }
 
@@ -35,12 +39,25 @@ function updateAmbient() {
     const colors = [...new Set(filled.map((s) => elementColor(s.file)).filter(Boolean))];
     slots.forEach((s, i) => {
         const el = document.getElementById('slot-' + i);
-        if (el) el.style.setProperty('--slot-glow', (s.file && elementColor(s.file)) || '');
+        if (!el) return;
+        el.style.setProperty('--slot-glow', (s.file && elementColor(s.file)) || '');
+        let badge = el.querySelector('.slot-element');
+        const element = s.file && elementOf(s.file);
+        if (element && !badge) {
+            badge = document.createElement('img');
+            badge.className = 'slot-element';
+            badge.alt = '';
+            el.appendChild(badge);
+        }
+        if (badge) {
+            badge.style.display = element ? '' : 'none';
+            if (element) badge.src = 'assets/elements/' + element + '.png';
+        }
     });
     const root = document.body;
     if (!filled.length) return root.classList.remove('glow-on');
     if (!colors.length) return; // only magic items etc.: keep the last colour
-    colors.push(colors[0]); // ends where it starts so the flowing gradient loops seamlessly
+    if (colors.length === 1) colors.push(colors[0]);
     root.style.setProperty('--glow', 'linear-gradient(90deg, ' + colors.join(', ') + ')');
     root.classList.add('glow-on');
 }
@@ -455,7 +472,7 @@ function createCard(item) {
     const nameEl = document.createElement('div');
     nameEl.className = 'sky-name';
     // Format name: Add spaces before uppercase letters and remove numbers
-    setScrollingName(nameEl, item.name.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[0-9]/g, ''));
+    setScrollingName(nameEl, item.name.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/\s*\d+$/, ''));
 
     const actionsDiv = document.createElement('div');
     actionsDiv.className = 'card-actions';
