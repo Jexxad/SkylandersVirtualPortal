@@ -435,6 +435,7 @@ body::before {
     top: -30px;
     height: 60px;
     filter: blur(18px);
+    z-index: -1; /* behind the dock, so it only lights up the screen above it */
 }
 body.glow-on::before {
     opacity: 1;
