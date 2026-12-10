@@ -17,6 +17,34 @@ let slots = Array.from({length: 8}, () => ({ file: null, syncInterval: null, isS
 // slotOwners[slotIndex] = deviceId string ('' = free)
 let slotOwners = Array(8).fill('');
 
+// Ambient light: the portal and screen glow in the elements of the figures on it.
+const ELEMENT_COLORS = {
+    Air: '#8fd8ff', Earth: '#c08a4a', Fire: '#ff5a1f', Life: '#4cd964',
+    Magic: '#b65cff', Tech: '#ffb020', Undead: '#9aa6c4', Water: '#2f7bff',
+    Light: '#fff1a6', Dark: '#6a3fb5', Kaos: '#ff2e7e'
+};
+
+// The element is a folder in the library path, e.g. "Giants/Skylanders/Fire/Eruptor.dump".
+function elementColor(file) {
+    const el = file && file.split('/').find((part) => ELEMENT_COLORS[part]);
+    return el ? ELEMENT_COLORS[el] : null;
+}
+
+function updateAmbient() {
+    const filled = slots.filter((s) => s.file);
+    const colors = [...new Set(filled.map((s) => elementColor(s.file)).filter(Boolean))];
+    slots.forEach((s, i) => {
+        const el = document.getElementById('slot-' + i);
+        if (el) el.style.setProperty('--slot-glow', (s.file && elementColor(s.file)) || '');
+    });
+    const root = document.body;
+    if (!filled.length) return root.classList.remove('glow-on');
+    if (!colors.length) return; // only magic items etc.: keep the last colour
+    if (colors.length === 1) colors.push(colors[0]);
+    root.style.setProperty('--glow', 'linear-gradient(90deg, ' + colors.join(', ') + ')');
+    root.classList.add('glow-on');
+}
+
 const VILLAIN_MAP = {
     1: 'ChompyMage', 2: 'DrKrankcase', 3: 'Wolfgang', 4: 'ChefPepperJack',  
     5: 'Nightshade', 6: 'Luminous', 7: 'GoldenQueen', 8: 'Dreamcatcher',  
@@ -117,6 +145,7 @@ async function init() {
             slot.isSyncing = false;
         });
         slotOwners.fill('');
+        updateAmbient();
         // Show disconnection message then go back to portal search
         const overlay = document.getElementById('loading-overlay');
         const txt = document.getElementById('loading-text');
@@ -794,6 +823,7 @@ async function summon(file, name, imgSrc) {
             }
 
             slotEl.classList.add('active');
+            updateAmbient();
             slotImg.src = imgSrc;
             slotImg.style.display = 'block';
 
@@ -903,6 +933,7 @@ async function clearSlot(slotIndex) {
         slotOwners[slotIndex] = '';
         updateAllSlotLockUI();
         slotEl.classList.remove('active');
+        updateAmbient();
         document.getElementById('slot-' + slotIndex + '-img').style.display = 'none';
         const statsDiv = document.getElementById('slot-' + slotIndex + '-stats');
         if (statsDiv) statsDiv.style.display = 'none';
