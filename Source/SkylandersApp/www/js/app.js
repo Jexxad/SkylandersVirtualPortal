@@ -19,9 +19,9 @@ let slotOwners = Array(8).fill('');
 
 // Ambient light: the portal and screen glow in the elements of the figures on it.
 const ELEMENT_COLORS = {
-    Air: '#8fd8ff', Earth: '#c08a4a', Fire: '#ff5a1f', Life: '#4cd964',
-    Magic: '#b65cff', Tech: '#ffb020', Undead: '#9aa6c4', Water: '#2f7bff',
-    Light: '#fff1a6', Dark: '#6a3fb5', Kaos: '#ff2e7e'
+    Air: '#5ee7ff', Earth: '#ff9b2f', Fire: '#ff3d00', Life: '#39ff5a',
+    Magic: '#d23dff', Tech: '#ffd400', Undead: '#b8c4ff', Water: '#1f6bff',
+    Light: '#fffb7a', Dark: '#8a2cff', Kaos: '#ff1f8f'
 };
 
 // The element is a folder in the library path, e.g. "Giants/Skylanders/Fire/Eruptor.dump".
@@ -40,7 +40,7 @@ function updateAmbient() {
     const root = document.body;
     if (!filled.length) return root.classList.remove('glow-on');
     if (!colors.length) return; // only magic items etc.: keep the last colour
-    if (colors.length === 1) colors.push(colors[0]);
+    colors.push(colors[0]); // ends where it starts so the flowing gradient loops seamlessly
     root.style.setProperty('--glow', 'linear-gradient(90deg, ' + colors.join(', ') + ')');
     root.classList.add('glow-on');
 }
