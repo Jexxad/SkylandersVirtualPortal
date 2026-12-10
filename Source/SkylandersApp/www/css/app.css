@@ -220,6 +220,8 @@ input { font: inherit; -webkit-user-select: text; user-select: text; }
     object-fit: contain;
 }
 .drill-label { font-size: 15px; font-weight: 600; }
+.drill-btn img.drill-icon { width: 32px; height: 32px; flex-shrink: 0; }
+.drill-btn:has(.drill-icon) { gap: 12px; }
 
 #skylanders-grid {
     display: grid;

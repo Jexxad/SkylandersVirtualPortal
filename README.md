@@ -70,4 +70,6 @@ To port this to a newer Cemu, clone the version you want from the [Cemu repo](ht
 
 VirtPort was originally created by [TonyHacker03](https://github.com/TonyHacker03/SkylandersVirtualPortal). This repository adds support for real figures over NFC.
 
+Element symbols are by Inklander, used with credit as their terms ask.
+
 Cemu is made by the Cemu team (Exzap and contributors) and is licensed under the Mozilla Public License 2.0. See [cemu.info](https://cemu.info/) and the [Cemu GitHub repo](https://github.com/cemu-project/Cemu).

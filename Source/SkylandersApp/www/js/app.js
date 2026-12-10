@@ -377,6 +377,13 @@ function renderGrid() {
                 img.alt = folderName;
                 btn.appendChild(img);
             } else {
+                if (ELEMENT_COLORS[folderName] || folderName === 'Magic Item') {
+                    const icon = document.createElement('img');
+                    icon.className = 'drill-icon';
+                    icon.src = 'assets/elements/' + folderName + '.png';
+                    icon.alt = '';
+                    btn.appendChild(icon);
+                }
                 const text = document.createElement('span');
                 text.className = 'drill-label';
                 text.textContent = folderName;
