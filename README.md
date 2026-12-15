@@ -29,6 +29,15 @@ Dolphin and RPCS3 bridges use the same VirtPort Wi-Fi protocol and port (`5678`)
 
 Use a Dolphin or RPCS3 build with the VirtPort portal bridge enabled, start the matching Skylanders game, and connect the phone and PC to the same Wi-Fi network. Then select the Dolphin or RPCS3 entry shown by VirtPort.
 
+The companion source patches are in `Source/Dolphin/` and `Source/RPCS3/`. They target the official repositories:
+
+- [dolphin-emu/dolphin](https://github.com/dolphin-emu/dolphin)
+- [RPCS3/rpcs3](https://github.com/RPCS3/rpcs3)
+
+Both patches add the same HTTP endpoints used by the app:
+`/ping`, `/info`, `/heartbeat`, `/slots`, `/claim`, `/upload`, `/download`,
+and `SUMMON`/`CLEAR`.
+
 ### 3DS games with Azahar
 
 The 3DS games use an infrared Portal of Power, not the USB portal used by Cemu. Use an Azahar build with the VirtPort bridge enabled; the bridge listens on port `5678` and exposes one figure slot. Start a 3DS Skylanders game, connect the phone and PC to the same Wi-Fi, then select the Azahar (3DS) entry in VirtPort. Tapping a figure places it on the emulated portal; the app downloads updated figure data while you play and saves it back into that library entry. The 3DS game's own progress remains in Azahar's game save.
