@@ -106,7 +106,7 @@ function updateRipples() {
     slots.forEach((s, i) => {
         let ripple = document.getElementById('ripple-' + i);
         const slotEl = document.getElementById('slot-' + i);
-        const color = !calm && s.file && slotEl && slotEl.offsetParent && elementColor(s.file);
+        const color = !calm && i < activeSlotCount && s.file && slotEl && elementColor(s.file);
         if (!color) return ripple && ripple.remove();
         if (!ripple) {
             ripple = document.createElement('div');
