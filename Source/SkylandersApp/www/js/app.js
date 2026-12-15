@@ -113,10 +113,15 @@ function updateRipples() {
             ripple.id = 'ripple-' + i;
             ripple.className = 'slot-ripple';
             document.body.appendChild(ripple);
+            // first wave lands as the summon moment ends
+            ripple.animate([
+                { transform: 'translate(-50%, -50%) scale(0.5)', opacity: 0.5 },
+                { transform: `translate(-50%, -50%) scale(${reach})`, opacity: 0, offset: 0.8 },
+                { transform: `translate(-50%, -50%) scale(${reach})`, opacity: 0 }
+            ], { duration: 3500, delay: 1600, iterations: Infinity, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' });
         }
         const r = slotEl.getBoundingClientRect();
         ripple.style.setProperty('--c', color);
-        ripple.style.setProperty('--reach', reach);
         ripple.style.left = (r.left + r.width / 2) + 'px';
         ripple.style.top = (r.top + r.height / 2) + 'px';
     });
@@ -221,6 +226,7 @@ async function init() {
     const slotsContainer = document.getElementById('slots-container');
     if (slotsContainer) {
         slotsContainer.addEventListener('scroll', updateRipples, { passive: true });
+        if (window.ResizeObserver) new ResizeObserver(updateRipples).observe(document.getElementById('portal-container'));
         slotsContainer.classList.toggle('single-slot', activeSlotCount === 1);
     }
     for (let i = 0; i < slots.length; i++) {
