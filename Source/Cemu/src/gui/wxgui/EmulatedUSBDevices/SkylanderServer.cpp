@@ -259,6 +259,21 @@ void* SkylanderServer::Entry()
 			{
 				SendHttpResponse(sock, "PONG");
 			}
+			else if (firstLine.StartsWith("GET /info "))
+			{
+				const wxString json = "{\"emulator\":\"Cemu\",\"portal\":\"skylanders-wiiu\",\"slotCount\":8}";
+				wxString response;
+				response << "HTTP/1.1 200 OK\r\n";
+				response << "Content-Type: application/json; charset=utf-8\r\n";
+				response << "Content-Length: " << json.Length() << "\r\n";
+				response << "Connection: close\r\n";
+				response << "Access-Control-Allow-Origin: *\r\n";
+				response << "Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n";
+				response << "Access-Control-Allow-Headers: Content-Type, X-Device-Id\r\n";
+				response << "\r\n";
+				response << json;
+				sock->Write(response.mb_str(), response.Length());
+			}
 			else if (firstLine.StartsWith("GET /heartbeat"))
 			{
 				// Aggiorna heartbeat per device (se specificato nel query o header)

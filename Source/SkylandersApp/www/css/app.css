@@ -365,6 +365,7 @@ input { font: inherit; -webkit-user-select: text; user-select: text; }
     -webkit-overflow-scrolling: touch;
 }
 #slots-container::-webkit-scrollbar { display: none; }
+#slots-container.single-slot { justify-content: center; }
 
 .slot-wrapper {
     position: relative;
