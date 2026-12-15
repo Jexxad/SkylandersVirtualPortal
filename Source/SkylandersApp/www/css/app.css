@@ -446,11 +446,10 @@ input { font: inherit; -webkit-user-select: text; user-select: text; }
 }
 .slot-ripple {
     position: fixed;
-    width: 100px;
-    height: 100px;
+    width: 60px;
+    height: 60px;
     border-radius: 50%;
-    border: 4px solid var(--c);
-    background: radial-gradient(circle, transparent 55%, var(--c) 100%);
+    border: 1px solid var(--c);
     pointer-events: none;
     z-index: 5;
     opacity: 0;
