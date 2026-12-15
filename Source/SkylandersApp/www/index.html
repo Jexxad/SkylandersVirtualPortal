@@ -16,7 +16,7 @@
                 <div class="portal-inner"></div>
             </div>
 
-            <h1 id="status-text">Looking for Cemu or Azahar…</h1>
+            <h1 id="status-text">Looking for Cemu, Dolphin, RPCS3, or Azahar…</h1>
             <p id="subnet-info"></p>
 
             <div id="server-list" class="server-list"></div>
@@ -65,7 +65,7 @@
             if (foundServers.has(ip)) return;
             foundServers.add(ip);
 
-            let emulatorName = 'Cemu';
+            let emulatorName = 'Emulator';
             const infoController = new AbortController();
             const infoTimeout = setTimeout(() => infoController.abort(), 600);
             try {
@@ -75,8 +75,16 @@
                 });
                 if (infoResponse.ok) {
                     const info = await infoResponse.json();
-                    if (info.emulator === 'Azahar' && info.portal === 'skylanders-3ds') {
+                    if (info.emulator === 'Cemu') {
+                        emulatorName = 'Cemu';
+                    } else if (info.emulator === 'Dolphin') {
+                        emulatorName = 'Dolphin (Wii)';
+                    } else if (info.emulator === 'RPCS3') {
+                        emulatorName = 'RPCS3 (PS3)';
+                    } else if (info.emulator === 'Azahar' && info.portal === 'skylanders-3ds') {
                         emulatorName = 'Azahar (3DS)';
+                    } else if (typeof info.emulator === 'string' && info.emulator.trim()) {
+                        emulatorName = info.emulator.trim();
                     }
                 }
             } catch (e) {
