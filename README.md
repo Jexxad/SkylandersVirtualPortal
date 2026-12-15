@@ -38,6 +38,13 @@ Both patches add the same HTTP endpoints used by the app:
 `/ping`, `/info`, `/heartbeat`, `/slots`, `/claim`, `/upload`, `/download`,
 and `SUMMON`/`CLEAR`.
 
+Windows x64 builds with the bridge enabled are produced by
+[Build Windows Emulators](.github/workflows/emulator-windows.yml). Run it from
+the repository's Actions tab and download the `Dolphin-VirtPort-Windows-x64`
+and `RPCS3-VirtPort-Windows-x64` artifacts when both jobs finish. The workflow
+pins the upstream source revisions in its checkout steps; update the matching
+integration patches and pins together when upgrading either emulator.
+
 ### 3DS games with Azahar
 
 The 3DS games use an infrared Portal of Power, not the USB portal used by Cemu. Use an Azahar build with the VirtPort bridge enabled; the bridge listens on port `5678` and exposes one figure slot. Start a 3DS Skylanders game, connect the phone and PC to the same Wi-Fi, then select the Azahar (3DS) entry in VirtPort. Tapping a figure places it on the emulated portal; the app downloads updated figure data while you play and saves it back into that library entry. The 3DS game's own progress remains in Azahar's game save.

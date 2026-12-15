@@ -1,0 +1,143 @@
+diff --git a/Source/Core/Core/IOS/USB/Emulated/Skylanders/Skylander.cpp b/Source/Core/Core/IOS/USB/Emulated/Skylanders/Skylander.cpp
+index 06338f2..66939ef 100644
+--- a/Source/Core/Core/IOS/USB/Emulated/Skylanders/Skylander.cpp
++++ b/Source/Core/Core/IOS/USB/Emulated/Skylanders/Skylander.cpp
+@@ -1300,7 +1300,7 @@ bool SkylanderPortal::RemoveSkylander(u8 sky_num)
+   return false;
+ }
+ 
+-u8 SkylanderPortal::LoadSkylander(std::unique_ptr<SkylanderFigure> figure)
++u8 SkylanderPortal::LoadSkylander(std::unique_ptr<SkylanderFigure> figure, u8 requested_slot)
+ {
+   std::lock_guard lock(sky_mutex);
+ 
+@@ -1314,23 +1314,32 @@ u8 SkylanderPortal::LoadSkylander(std::unique_ptr<SkylanderFigure> figure)
+   }
+   u8 found_slot = 0xFF;
+ 
+-  // mimics spot retaining on the portal
+-  for (auto i = 0; i < MAX_SKYLANDERS; i++)
++  if (requested_slot != 0xFF)
+   {
+-    if ((skylanders[i].status & 1) == 0)
++    if (requested_slot >= MAX_SKYLANDERS || (skylanders[requested_slot].status & 1) != 0)
++      return 0xFF;
++    found_slot = requested_slot;
++  }
++  else
++  {
++    // mimics spot retaining on the portal
++    for (auto i = 0; i < MAX_SKYLANDERS; i++)
+     {
+-      if (skylanders[i].last_id == sky_serial)
++      if ((skylanders[i].status & 1) == 0)
+       {
+-        DEBUG_LOG_FMT(IOS_USB, "Last Id: {}", skylanders[i].last_id);
++        if (skylanders[i].last_id == sky_serial)
++        {
++          DEBUG_LOG_FMT(IOS_USB, "Last Id: {}", skylanders[i].last_id);
+ 
+-        found_slot = i;
+-        break;
+-      }
++          found_slot = i;
++          break;
++        }
+ 
+-      if (i < found_slot)
+-      {
+-        DEBUG_LOG_FMT(IOS_USB, "Last Id: {}", skylanders[i].last_id);
+-        found_slot = i;
++        if (i < found_slot)
++        {
++          DEBUG_LOG_FMT(IOS_USB, "Last Id: {}", skylanders[i].last_id);
++          found_slot = i;
++        }
+       }
+     }
+   }
+diff --git a/Source/Core/Core/IOS/USB/Emulated/Skylanders/Skylander.h b/Source/Core/Core/IOS/USB/Emulated/Skylanders/Skylander.h
+index 9de058f..b90514b 100644
+--- a/Source/Core/Core/IOS/USB/Emulated/Skylanders/Skylander.h
++++ b/Source/Core/Core/IOS/USB/Emulated/Skylanders/Skylander.h
+@@ -140,7 +140,7 @@ public:
+   void WriteBlock(u8 sky_num, u8 block, const u8* to_write_buf, u8* reply_buf);
+ 
+   bool RemoveSkylander(u8 sky_num);
+-  u8 LoadSkylander(std::unique_ptr<SkylanderFigure> figure);
++  u8 LoadSkylander(std::unique_ptr<SkylanderFigure> figure, u8 requested_slot = 0xFF);
+   Skylander* GetSkylander(u8 slot);
+   std::pair<u16, u16> CalculateIDs(const std::array<u8, 0x40 * 0x10>& file_data);
+ 
+diff --git a/Source/Core/DolphinQt/CMakeLists.txt b/Source/Core/DolphinQt/CMakeLists.txt
+index ad8298e..a099132 100644
+--- a/Source/Core/DolphinQt/CMakeLists.txt
++++ b/Source/Core/DolphinQt/CMakeLists.txt
+@@ -22,7 +22,7 @@ endif()
+ set(CMAKE_AUTOMOC ON)
+ set(CMAKE_AUTORCC ON)
+ 
+-find_package(Qt6 6.2 REQUIRED COMPONENTS Core Gui Widgets Svg)
++find_package(Qt6 6.2 REQUIRED COMPONENTS Core Gui Widgets Svg Network)
+ 
+ if (Qt6_VERSION VERSION_GREATER_EQUAL 6.10.0)
+   # GuiPrivate is needed to #include qplatformnativeinterface.h in MainWindow.cpp with Qt 6.10+.
+@@ -407,6 +407,8 @@ add_executable(dolphin-emu
+   SkylanderPortal/SkylanderModifyDialog.h
+   SkylanderPortal/SkylanderPortalWindow.cpp
+   SkylanderPortal/SkylanderPortalWindow.h
++  VirtPortServer.cpp
++  VirtPortServer.h
+   TAS/GCTASInputWindow.cpp
+   TAS/GCTASInputWindow.h
+   TAS/GBATASInputWindow.cpp
+@@ -470,6 +472,7 @@ target_link_libraries(dolphin-emu
+ PRIVATE
+   core
+   Qt6::Widgets
++  Qt6::Network
+   uicommon
+   imgui
+   implot
+diff --git a/Source/Core/DolphinQt/MainWindow.cpp b/Source/Core/DolphinQt/MainWindow.cpp
+index 64a166e..ffc4f05 100644
+--- a/Source/Core/DolphinQt/MainWindow.cpp
++++ b/Source/Core/DolphinQt/MainWindow.cpp
+@@ -120,6 +120,7 @@
+ #include "DolphinQt/SearchBar.h"
+ #include "DolphinQt/Settings.h"
+ #include "DolphinQt/SkylanderPortal/SkylanderPortalWindow.h"
++#include "DolphinQt/VirtPortServer.h"
+ #include "DolphinQt/TAS/GBATASInputWindow.h"
+ #include "DolphinQt/TAS/GCTASInputWindow.h"
+ #include "DolphinQt/TAS/WiiTASInputWindow.h"
+@@ -217,6 +218,9 @@ MainWindow::MainWindow(Core::System& system, std::unique_ptr<BootParameters> boo
+                        const std::string& movie_path)
+     : QMainWindow(nullptr), m_system(system)
+ {
++  m_virtport_server = std::make_unique<VirtPortServer>();
++  m_virtport_server->Start();
++
+   setWindowTitle(QString::fromStdString(Common::GetScmRevStr()));
+   setWindowIcon(Resources::GetAppIcon());
+   setUnifiedTitleAndToolBarOnMac(true);
+diff --git a/Source/Core/DolphinQt/MainWindow.h b/Source/Core/DolphinQt/MainWindow.h
+index c342dc0..68eeb02 100644
+--- a/Source/Core/DolphinQt/MainWindow.h
++++ b/Source/Core/DolphinQt/MainWindow.h
+@@ -51,6 +51,7 @@ class RenderWidget;
+ class SearchBar;
+ class SettingsWindow;
+ class SkylanderPortalWindow;
++class VirtPortServer;
+ class ThreadWidget;
+ class ToolBar;
+ class WatchWidget;
+@@ -232,6 +233,7 @@ private:
+   QSize sizeHint() const override;
+ 
+   Core::System& m_system;
++  std::unique_ptr<VirtPortServer> m_virtport_server;
+ 
+ #ifdef HAVE_XRANDR
+   std::unique_ptr<X11Utils::XRRConfiguration> m_xrr_config;

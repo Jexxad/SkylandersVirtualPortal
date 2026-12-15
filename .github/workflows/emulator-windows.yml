@@ -1,0 +1,145 @@
+name: Build Windows Emulators
+
+on:
+  push:
+    paths:
+      - 'Source/Dolphin/**'
+      - 'Source/RPCS3/**'
+      - '.github/workflows/emulator-windows.yml'
+  pull_request:
+    paths:
+      - 'Source/Dolphin/**'
+      - 'Source/RPCS3/**'
+      - '.github/workflows/emulator-windows.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dolphin:
+    name: Dolphin Windows x64
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/checkout@v4
+        with:
+          repository: dolphin-emu/dolphin
+          ref: a33da0457293a4eafff6f7f2aabd86c739f4b58c
+          path: dolphin
+
+      - name: Fetch Dolphin dependencies
+        working-directory: dolphin
+        run: git submodule update --init --recursive
+
+      - name: Apply VirtPort bridge
+        working-directory: dolphin
+        shell: pwsh
+        run: |
+          Copy-Item "$env:GITHUB_WORKSPACE/Source/Dolphin/VirtPortServer.cpp" "Source/Core/DolphinQt/"
+          Copy-Item "$env:GITHUB_WORKSPACE/Source/Dolphin/VirtPortServer.h" "Source/Core/DolphinQt/"
+          git apply --check "$env:GITHUB_WORKSPACE/Source/Dolphin/integration.patch"
+          git apply "$env:GITHUB_WORKSPACE/Source/Dolphin/integration.patch"
+
+      - name: Configure Dolphin
+        run: cmake -S dolphin -B dolphin/Build -A x64 -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build Dolphin
+        run: cmake --build dolphin/Build --config Release --target dolphin-emu --parallel
+
+      - name: Package Dolphin
+        shell: pwsh
+        run: Compress-Archive -Path dolphin/Build/Binaries/* -DestinationPath Dolphin_virtport_windows_x64.zip -Force
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Dolphin-VirtPort-Windows-x64
+          path: Dolphin_virtport_windows_x64.zip
+          if-no-files-found: error
+
+  rpcs3:
+    name: RPCS3 Windows x64
+    runs-on: windows-2025
+    env:
+      BUILD_REPOSITORY_NAME: ${{ github.repository }}
+      BUILD_SOURCEBRANCHNAME: ${{ github.ref_name }}
+      BUILD_PR_NUMBER: ${{ github.event.pull_request.number }}
+      BUILD_ARTIFACTSTAGINGDIRECTORY: ${{ github.workspace }}/artifacts/
+      COMPILER: msvc
+      LLVM_VER: '23.1.6'
+      QT_VER_MAIN: '6'
+      QT_VER: '6.12.1'
+      QT_VER_MSVC: 'msvc2022'
+      QT_DATE: '202611180427'
+      VULKAN_VER: '1.4.341.1'
+      VULKAN_SDK_SHA: 'bcf2d75aa9556889ab974858666e20b3655b6055a0db704ccb47279ff33b5bfe'
+      CCACHE_SHA: '859141059ac950e1e8cd042c66f842f26b9e3a62a1669a69fe6ba180cb58bbdf'
+      CCACHE_BIN_DIR: 'C:\ccache_bin'
+      CCACHE_DIR: 'C:\ccache'
+      CCACHE_INODECACHE: 'true'
+      CCACHE_SLOPPINESS: 'time_macros'
+      CCACHE_MAXSIZE: '7G'
+      CCACHE_LAUNCH_ARGS: '-DCMAKE_C_COMPILER_LAUNCHER=C:\ccache_bin\ccache.exe -DCMAKE_CXX_COMPILER_LAUNCHER=C:\ccache_bin\ccache.exe'
+      DEPS_CACHE_DIR: ./dependency_cache
+      QTDIR: 'C:\Qt\6.12.1\msvc2022_64'
+      VULKAN_SDK: 'C:\VulkanSDK\1.4.341.1'
+      SKIP_RPCS3_TEST: 'true'
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/checkout@v4
+        with:
+          repository: RPCS3/rpcs3
+          ref: 33afa21ffc9df88724b54fe610661dff569353ef
+          path: rpcs3
+
+      - name: Apply VirtPort bridge
+        working-directory: rpcs3
+        shell: pwsh
+        run: |
+          Copy-Item "$env:GITHUB_WORKSPACE/Source/RPCS3/VirtPortServer.cpp" "rpcs3/Emu/Io/"
+          Copy-Item "$env:GITHUB_WORKSPACE/Source/RPCS3/VirtPortServer.h" "rpcs3/Emu/Io/"
+          git apply --check "$env:GITHUB_WORKSPACE/Source/RPCS3/integration.patch"
+          git apply "$env:GITHUB_WORKSPACE/Source/RPCS3/integration.patch"
+
+      - name: Setup NuGet
+        uses: nuget/setup-nuget@v2
+
+      - name: Restore NuGet packages
+        working-directory: rpcs3
+        run: nuget restore rpcs3.sln
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Prepare build dependencies
+        working-directory: rpcs3
+        shell: bash
+        run: |
+          .ci/get_keys-windows.sh
+          .ci/setup-windows.sh
+          .ci/setup-windows-ci-vars.sh win64 msvc
+          while IFS='=' read -r key value; do
+            [[ -z "$key" || "$key" =~ ^# ]] && continue
+            echo "$key=$value" >> "$GITHUB_ENV"
+          done < .ci/ci-vars.env
+
+      - name: Build RPCS3
+        working-directory: rpcs3
+        shell: pwsh
+        run: msbuild rpcs3.sln /p:Configuration=Release /v:minimal /p:Platform=x64 /p:PreferredToolArchitecture=x64 /p:CLToolPath="${{ env.CCACHE_BIN_DIR }}" /p:UseMultiToolTask=true /p:CustomAfterMicrosoftCommonTargets="${{ github.workspace }}\rpcs3\buildfiles\msvc\ci_only.targets"
+
+      - name: Package RPCS3
+        working-directory: rpcs3
+        shell: bash
+        run: |
+          mkdir -p "$BUILD_ARTIFACTSTAGINGDIRECTORY"
+          .ci/deploy-windows.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RPCS3-VirtPort-Windows-x64
+          path: artifacts/*
+          if-no-files-found: error
