@@ -12,9 +12,14 @@
 #include <unistd.h>
 #endif
 
+#include <algorithm>
+#include <array>
+#include <cctype>
+#include <chrono>
 #include <cstring>
 #include <fstream>
 #include <sstream>
+#include <unordered_map>
 
 LOG_CHANNEL(skylander_virtport_log, "SkylanderVirtPort");
 
@@ -56,6 +61,65 @@ static int recv_exact(int socket, char* buffer, int size)
     received += count;
   }
   return received;
+}
+
+static bool receive_http_request(int socket, std::string& http)
+{
+  constexpr std::size_t max_header_size = 16384;
+  constexpr std::size_t max_body_size = 0x400;
+  char buffer[4096];
+
+  while (http.find("\r\n\r\n") == std::string::npos)
+  {
+#ifdef _WIN32
+    const int count = recv(socket, buffer, sizeof(buffer), 0);
+#else
+    const int count = ::recv(socket, buffer, sizeof(buffer), 0);
+#endif
+    if (count <= 0)
+      return false;
+    http.append(buffer, count);
+    if (http.size() > max_header_size)
+      return false;
+  }
+
+  const std::size_t header_end = http.find("\r\n\r\n");
+  std::size_t content_length = 0;
+  const std::string headers = http.substr(0, header_end);
+  std::string lowercase_headers = headers;
+  std::transform(lowercase_headers.begin(), lowercase_headers.end(), lowercase_headers.begin(),
+                 [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+  const std::size_t length_pos = lowercase_headers.find("\r\ncontent-length:");
+  if (length_pos != std::string::npos)
+  {
+    std::size_t value_start = length_pos + std::strlen("\r\ncontent-length:");
+    while (value_start < lowercase_headers.size() &&
+           std::isspace(static_cast<unsigned char>(lowercase_headers[value_start])))
+      ++value_start;
+    const std::size_t value_end = lowercase_headers.find("\r\n", value_start);
+    try
+    {
+      content_length = std::stoul(lowercase_headers.substr(value_start, value_end - value_start));
+    }
+    catch (...)
+    {
+      return false;
+    }
+  }
+  if (content_length > max_body_size)
+    return false;
+
+  const std::size_t body_start = header_end + 4;
+  const std::size_t received_body_size = http.size() - body_start;
+  if (received_body_size < content_length)
+  {
+    std::string remaining(content_length - received_body_size, '\0');
+    if (recv_exact(socket, remaining.data(), static_cast<int>(remaining.size())) !=
+        static_cast<int>(remaining.size()))
+      return false;
+    http += remaining;
+  }
+  return true;
 }
 
 static std::string slot_path(int slot)
@@ -101,8 +165,31 @@ void SkylanderVirtPortServer::operator()()
   fs::create_dir(fs::get_config_dir() + "/SkylandersDumps");
   skylander_virtport_log.notice("VirtPort HTTP bridge started on port %d", kVirtPortPort);
 
+  std::array<std::string, 8> slot_owners{};
+  std::unordered_map<std::string, std::chrono::steady_clock::time_point> device_heartbeats;
+
   while (thread_ctrl::state() != thread_state::aborting)
   {
+    const auto now = std::chrono::steady_clock::now();
+    for (auto heartbeat = device_heartbeats.begin(); heartbeat != device_heartbeats.end();)
+    {
+      if (now - heartbeat->second <= std::chrono::seconds(10))
+      {
+        ++heartbeat;
+        continue;
+      }
+
+      for (int slot = 0; slot < static_cast<int>(slot_owners.size()); ++slot)
+      {
+        if (slot_owners[slot] == heartbeat->first)
+        {
+          g_skyportal.remove_skylander(static_cast<u8>(slot));
+          slot_owners[slot].clear();
+        }
+      }
+      heartbeat = device_heartbeats.erase(heartbeat);
+    }
+
     timeval timeout{1, 0};
     fd_set read_set;
     FD_ZERO(&read_set);
@@ -126,19 +213,13 @@ void SkylanderVirtPortServer::operator()()
     if (client_socket < 0)
       continue;
 
-    char request[16384]{};
-#ifdef _WIN32
-    int count = recv(client_socket, request, sizeof(request) - 1, 0);
-#else
-    int count = ::recv(client_socket, request, sizeof(request) - 1, 0);
-#endif
-    if (count <= 0)
+    std::string http;
+    if (!receive_http_request(client_socket, http))
     {
       close_socket(client_socket);
       continue;
     }
 
-    std::string http(request, count);
     const auto line_end = http.find("\r\n");
     const std::string line = line_end == std::string::npos ? http : http.substr(0, line_end);
     std::istringstream line_stream(line);
@@ -160,6 +241,15 @@ void SkylanderVirtPortServer::operator()()
       return value;
     };
 
+    const std::string device_id = param("deviceId");
+    const auto touch_device = [&device_heartbeats](const std::string& id) {
+      if (!id.empty())
+        device_heartbeats[id] = std::chrono::steady_clock::now();
+    };
+    const auto can_use_slot = [&slot_owners, &device_id](int slot) {
+      return slot_owners[slot].empty() || slot_owners[slot] == device_id || device_id.empty();
+    };
+
     std::string output;
     if (method == "OPTIONS")
       output = response("");
@@ -169,14 +259,37 @@ void SkylanderVirtPortServer::operator()()
       output = response("{\"emulator\":\"RPCS3\",\"portal\":\"skylanders-ps3\",\"slotCount\":8}",
                         "200 OK", "application/json");
     else if (path == "/heartbeat")
+    {
+      touch_device(device_id);
       output = response("OK");
+    }
     else if (path == "/slots")
-      output = response("{\"slots\":["
-                        "{\"slot\":0,\"owner\":\"\"},{\"slot\":1,\"owner\":\"\"},"
-                        "{\"slot\":2,\"owner\":\"\"},{\"slot\":3,\"owner\":\"\"},"
-                        "{\"slot\":4,\"owner\":\"\"},{\"slot\":5,\"owner\":\"\"},"
-                        "{\"slot\":6,\"owner\":\"\"},{\"slot\":7,\"owner\":\"\"}]}",
-                        "200 OK", "application/json");
+    {
+      std::string json = "{\"slots\":[";
+      for (int slot = 0; slot < static_cast<int>(slot_owners.size()); ++slot)
+      {
+        if (slot != 0)
+          json += ",";
+        json += "{\"slot\":" + std::to_string(slot) + ",\"owner\":\"" + slot_owners[slot] + "\"}";
+      }
+      json += "]}";
+      output = response(json, "200 OK", "application/json");
+    }
+    else if (path == "/claim" && method == "GET")
+    {
+      int slot = -1;
+      try { slot = std::stoi(param("slot")); } catch (...) {}
+      if (slot < 0 || slot >= static_cast<int>(slot_owners.size()) || device_id.empty())
+        output = response("Invalid parameters", "400 Bad Request");
+      else if (!can_use_slot(slot))
+        output = response("Slot occupied by another device", "409 Conflict");
+      else
+      {
+        slot_owners[slot] = device_id;
+        touch_device(device_id);
+        output = response("CLAIMED");
+      }
+    }
     else if (path == "/download")
     {
       int slot = -1;
@@ -202,6 +315,8 @@ void SkylanderVirtPortServer::operator()()
       try { slot = std::stoi(param("slot")); } catch (...) {}
       if (slot < 0 || slot >= 8)
         output = response("Invalid slot", "400 Bad Request");
+      else if (!can_use_slot(slot))
+        output = response("Slot owned by another device", "409 Conflict");
       else
       {
         const auto header_end = http.find("\r\n\r\n");
@@ -210,14 +325,30 @@ void SkylanderVirtPortServer::operator()()
         else
         {
           std::string body = http.substr(header_end + 4);
-          std::ofstream file(slot_path(slot), std::ios::binary | std::ios::trunc);
-          if (file)
-          {
-            file.write(body.data(), body.size());
-            output = response("OK");
-          }
+          if (body.size() != 0x400)
+            output = response("Invalid Skylander file", "400 Bad Request");
           else
-            output = response("Failed to write file", "500 Internal Server Error");
+          {
+            std::ofstream file(slot_path(slot), std::ios::binary | std::ios::trunc);
+            if (file)
+            {
+              file.write(body.data(), body.size());
+              file.close();
+              if (file)
+              {
+                if (!device_id.empty())
+                {
+                  slot_owners[slot] = device_id;
+                  touch_device(device_id);
+                }
+                output = response("OK");
+              }
+              else
+                output = response("Failed to write file", "500 Internal Server Error");
+            }
+            else
+              output = response("Failed to write file", "500 Internal Server Error");
+          }
         }
       }
     }
@@ -227,6 +358,8 @@ void SkylanderVirtPortServer::operator()()
       try { slot = std::stoi(param("slot")); } catch (...) {}
       if (slot < 0 || slot >= 8)
         output = response("Invalid slot", "400 Bad Request");
+      else if (!can_use_slot(slot))
+        output = response("Slot owned by another device", "409 Conflict");
       else
       {
         fs::file sky_file(slot_path(slot), fs::read + fs::write);
@@ -240,6 +373,11 @@ void SkylanderVirtPortServer::operator()()
           else
           {
             const u8 loaded = g_skyportal.load_skylander(data, std::move(sky_file), slot);
+            if (loaded != 0xFF && !device_id.empty())
+            {
+              slot_owners[slot] = device_id;
+              touch_device(device_id);
+            }
             output = loaded == 0xFF
                          ? response("No free slot", "409 Conflict")
                          : response("SUMMON OK");
@@ -253,9 +391,12 @@ void SkylanderVirtPortServer::operator()()
       try { slot = std::stoi(param("slot")); } catch (...) {}
       if (slot < 0 || slot >= 8)
         output = response("Invalid slot", "400 Bad Request");
+      else if (!can_use_slot(slot))
+        output = response("Slot owned by another device", "409 Conflict");
       else
       {
         g_skyportal.remove_skylander(static_cast<u8>(slot));
+        slot_owners[slot].clear();
         output = response("CLEAR OK");
       }
     }
