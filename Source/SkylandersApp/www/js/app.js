@@ -102,7 +102,7 @@ function magicMoment(file, name, slotIndex) {
 // While a figure is on the portal, waves of its colour keep spreading from its slot.
 function updateRipples() {
     const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const reach = Math.hypot(window.innerWidth, window.innerHeight) / 50; // ripple is 100px wide
+    const reach = window.innerHeight / 60; // ripple is 60px wide; reaches about the top of the screen
     slots.forEach((s, i) => {
         let ripple = document.getElementById('ripple-' + i);
         const slotEl = document.getElementById('slot-' + i);
@@ -115,7 +115,7 @@ function updateRipples() {
             document.body.appendChild(ripple);
             // first wave lands as the summon moment ends
             ripple.animate([
-                { transform: 'translate(-50%, -50%) scale(0.5)', opacity: 0.5 },
+                { transform: 'translate(-50%, -50%) scale(1)', opacity: 0.6 },
                 { transform: `translate(-50%, -50%) scale(${reach})`, opacity: 0, offset: 0.8 },
                 { transform: `translate(-50%, -50%) scale(${reach})`, opacity: 0 }
             ], { duration: 3500, delay: 1600, iterations: Infinity, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' });
