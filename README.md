@@ -2,7 +2,7 @@
 
 # VirtPort
 
-VirtPort turns an Android phone into a Skylanders Portal of Power for Cemu, the Wii U emulator, and Azahar, a Nintendo 3DS emulator. You run a compatible emulator build on your PC, open the app on your phone, and the two talk over Wi-Fi. Placing a Skylander in the app puts it on the portal in-game.
+VirtPort turns an Android phone into a Skylanders Portal of Power for Cemu (Wii U), Dolphin (Wii), RPCS3 (PS3), and Azahar (Nintendo 3DS). You run a compatible emulator bridge on your PC, open the app on your phone, and the two talk over Wi-Fi. Placing a Skylander in the app puts it on the portal in-game.
 
 You don't need the real portal or the real figures. The app ships with `.dump` files for the whole collection, and progress (XP, gold, upgrades) is saved back into those files as you play, the same way a real figure stores it. It handles Skylanders, traps, Creation Crystals and vehicles. You can also send a levelled-up character or a custom Creation Crystal to a friend as a QR code.
 
@@ -21,7 +21,13 @@ On your PC, extract the zip somewhere, run `Cemu.exe` and start a Skylanders gam
 
 On your phone, install `VirtPort.apk`. Android will probably ask you to allow installs from unknown sources. Make sure the phone and the PC are on the same Wi-Fi network.
 
-Open the app and it'll scan the network for a compatible Cemu or Azahar bridge. Tap your PC's IP address when it shows up (or use "Connect Manually" if it doesn't). From the portal screen, tap a Skylander in the library to place it in the game.
+Open the app and it'll scan the network for a compatible Cemu, Dolphin, RPCS3, or Azahar bridge. Tap your PC's IP address when it shows up (or use "Connect Manually" if it doesn't). From the portal screen, tap a Skylander in the library to place it in the game.
+
+### Dolphin and RPCS3
+
+Dolphin and RPCS3 bridges use the same VirtPort Wi-Fi protocol and port (`5678`) as Cemu and Azahar. The app automatically reads each bridge's `/info` metadata and displays whether it found Dolphin or RPCS3. The bridge must report a valid `slotCount` (from 1 to 8) for its supported portal slots.
+
+Use a Dolphin or RPCS3 build with the VirtPort portal bridge enabled, start the matching Skylanders game, and connect the phone and PC to the same Wi-Fi network. Then select the Dolphin or RPCS3 entry shown by VirtPort.
 
 ### 3DS games with Azahar
 
@@ -69,8 +75,6 @@ To port this to a newer Cemu, clone the version you want from the [Cemu repo](ht
 
 - Achievements in the app
 - A lighter mode for older or slower phones
-- Dolphin support, for the Wii games
-- RPCS3 support, for the PS3 games
 
 ## Credits
 
