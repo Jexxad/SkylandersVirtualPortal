@@ -2,43 +2,19 @@ diff --git a/rpcs3/Emu/CMakeLists.txt b/rpcs3/Emu/CMakeLists.txt
 index 3e3bec1..10ab7b1 100644
 --- a/rpcs3/Emu/CMakeLists.txt
 +++ b/rpcs3/Emu/CMakeLists.txt
-@@ -466,6 +466,7 @@ target_sources(rpcs3_emu PRIVATE
-     Io/RB3MidiKeyboard.cpp
-     Io/recording_config.cpp
-     Io/Skylander.cpp
+@@ -468,0 +469 @@ target_sources(rpcs3_emu PRIVATE
 +    Io/VirtPortServer.cpp
-     Io/SkylanderPortalIPC.cpp
-     Io/TopShotElite.cpp
-     Io/TopShotFearmaster.cpp
 diff --git a/rpcs3/rpcs3qt/gui_application.cpp b/rpcs3/rpcs3qt/gui_application.cpp
 index 154c526..d301293 100644
 --- a/rpcs3/rpcs3qt/gui_application.cpp
 +++ b/rpcs3/rpcs3qt/gui_application.cpp
-@@ -73,6 +73,7 @@ s32 gui_application::m_language_id = static_cast<s32>(CELL_SYSUTIL_LANG_ENGLISH_
- gui_application::gui_application(int& argc, char** argv) : QApplication(argc, argv)
- {
- 	std::setlocale(LC_NUMERIC, "C"); // On linux Qt changes to system locale while initializing QCoreApplication
+@@ -75,0 +76 @@ gui_application::gui_application(int& argc, char** argv) : QApplication(argc, ar
 +	m_virtport_server = std::make_unique<named_thread<SkylanderVirtPortServer>>();
- }
- 
- gui_application::~gui_application()
 diff --git a/rpcs3/rpcs3qt/gui_application.h b/rpcs3/rpcs3qt/gui_application.h
 index 01e8433..d4f3fea 100644
 --- a/rpcs3/rpcs3qt/gui_application.h
 +++ b/rpcs3/rpcs3qt/gui_application.h
-@@ -13,6 +13,7 @@
- #include "main_application.h"
- 
- #include "Emu/System.h"
+@@ -15,0 +16 @@
 +#include "Emu/Io/VirtPortServer.h"
- #include "Input/raw_mouse_handler.h"
- 
- #include <memory>
-@@ -109,6 +110,7 @@ private:
- 	static s32 m_language_id;
- 
- 	QTimer m_timer;
+@@ -111,0 +113 @@ private:
 +	std::unique_ptr<named_thread<SkylanderVirtPortServer>> m_virtport_server;
- 	QElapsedTimer m_timer_playtime;
- 
- 	std::deque<std::unique_ptr<QSoundEffect>> m_sound_effects{};

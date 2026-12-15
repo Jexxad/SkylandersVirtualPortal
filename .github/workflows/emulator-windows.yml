@@ -33,17 +33,24 @@ jobs:
         working-directory: dolphin
         run: git submodule update --init --recursive
 
+      - name: Install Qt Network
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.3'
+          arch: 'win64_msvc2022_64'
+          modules: 'qtsvg'
+
       - name: Apply VirtPort bridge
         working-directory: dolphin
         shell: pwsh
         run: |
           Copy-Item "$env:GITHUB_WORKSPACE/Source/Dolphin/VirtPortServer.cpp" "Source/Core/DolphinQt/"
           Copy-Item "$env:GITHUB_WORKSPACE/Source/Dolphin/VirtPortServer.h" "Source/Core/DolphinQt/"
-          git apply --check "$env:GITHUB_WORKSPACE/Source/Dolphin/integration.patch"
-          git apply "$env:GITHUB_WORKSPACE/Source/Dolphin/integration.patch"
+          git apply --unidiff-zero --check "$env:GITHUB_WORKSPACE/Source/Dolphin/integration.patch"
+          git apply --unidiff-zero "$env:GITHUB_WORKSPACE/Source/Dolphin/integration.patch"
 
       - name: Configure Dolphin
-        run: cmake -S dolphin -B dolphin/Build -A x64 -DCMAKE_BUILD_TYPE=Release
+        run: cmake -S dolphin -B dolphin/Build -A x64 -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$env:QT_ROOT_DIR"
 
       - name: Build Dolphin
         run: cmake --build dolphin/Build --config Release --target dolphin-emu --parallel
@@ -101,8 +108,8 @@ jobs:
         run: |
           Copy-Item "$env:GITHUB_WORKSPACE/Source/RPCS3/VirtPortServer.cpp" "rpcs3/Emu/Io/"
           Copy-Item "$env:GITHUB_WORKSPACE/Source/RPCS3/VirtPortServer.h" "rpcs3/Emu/Io/"
-          git apply --check "$env:GITHUB_WORKSPACE/Source/RPCS3/integration.patch"
-          git apply "$env:GITHUB_WORKSPACE/Source/RPCS3/integration.patch"
+          git apply --unidiff-zero --check "$env:GITHUB_WORKSPACE/Source/RPCS3/integration.patch"
+          git apply --unidiff-zero "$env:GITHUB_WORKSPACE/Source/RPCS3/integration.patch"
 
       - name: Setup NuGet
         uses: nuget/setup-nuget@v2
