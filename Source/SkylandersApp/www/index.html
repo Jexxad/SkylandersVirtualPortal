@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#0b0c0f">
     <title>VirtPort</title>
-    <link rel="stylesheet" href="css/app.css?v=13">
+    <link rel="stylesheet" href="css/app.css?v=14">
 </head>
 <body>
     <div class="startup-container">
@@ -65,7 +65,7 @@
             if (foundServers.has(ip)) return;
             foundServers.add(ip);
 
-            let emulatorName = 'Emulator';
+            let emulatorName = 'Cemu'; // released Cemu builds have no /info
             const infoController = new AbortController();
             const infoTimeout = setTimeout(() => infoController.abort(), 600);
             try {
