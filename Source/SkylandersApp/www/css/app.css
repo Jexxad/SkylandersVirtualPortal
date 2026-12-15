@@ -404,6 +404,57 @@ input { font: inherit; -webkit-user-select: text; user-select: text; }
     z-index: 4;
 }
 
+/* ---------- Magic moment (figure placed) ---------- */
+
+.moment {
+    position: fixed;
+    inset: 0;
+    z-index: 10001;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+    background: rgba(0, 0, 0, 0.7);
+    pointer-events: none;
+}
+.moment-symbol { position: relative; width: 132px; height: 132px; }
+.moment-glow,
+.moment-ring {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 132px;
+    height: 132px;
+    margin: -93px 0 0 -66px; /* centred on the symbol, which sits 27px above the middle */
+    border-radius: 50%;
+}
+.moment-glow {
+    width: 320px;
+    height: 320px;
+    margin: -187px 0 0 -160px;
+    background: radial-gradient(circle, var(--c) 0%, transparent 65%);
+    opacity: 0;
+}
+.moment-ring { border: 3px solid var(--c); opacity: 0; }
+.moment-name {
+    position: relative;
+    font-size: 24px;
+    font-weight: 500;
+    color: var(--text);
+}
+.moment-ripple {
+    position: fixed;
+    width: 100px;
+    height: 100px;
+    border-radius: 50%;
+    border: 6px solid var(--c);
+    background: radial-gradient(circle, transparent 55%, var(--c) 100%);
+    pointer-events: none;
+    z-index: 10000;
+    opacity: 0;
+}
+
 /* ---------- Portal light ---------- */
 /* The portal and the screen above it take the colours of the elements on it. */
 

@@ -34,6 +34,85 @@ function elementColor(file) {
     return el ? ELEMENT_COLORS[el] : null;
 }
 
+// Magic moment: when a figure lands, its element symbol bursts in over a dimmed
+// screen, then a ripple in its colour spreads from its slot. About 2s, like the
+// figure arriving in the game.
+const MOMENT_MAGIC_ITEM = { symbol: 'Magic Item', color: '#2fd3c5' };
+let momentBusy = false;
+
+function magicMoment(file, name, slotIndex) {
+    const element = elementOf(file);
+    const look = element ? { symbol: element, color: ELEMENT_COLORS[element] }
+        : (file.includes('Magic Item') ? MOMENT_MAGIC_ITEM : null);
+    if (!look || momentBusy) return; // a Swap Force top half lands right after its bottom: one moment
+    momentBusy = true;
+    setTimeout(() => { momentBusy = false; }, 1500);
+
+    const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const ease = 'cubic-bezier(0.22, 1, 0.36, 1)';
+    const el = document.createElement('div');
+    el.className = 'moment';
+    el.style.setProperty('--c', look.color);
+    el.innerHTML = `<div class="moment-glow"></div>
+        <div class="moment-ring"></div><div class="moment-ring"></div><div class="moment-ring"></div>
+        <img class="moment-symbol" src="assets/elements/${look.symbol}.png" alt="">
+        <div class="moment-name"></div>`;
+    el.querySelector('.moment-name').textContent = name.replace(/\s*\d+$/, '');
+    document.body.appendChild(el);
+    document.getElementById('loading-overlay').classList.remove('show');
+
+    const symbol = el.querySelector('.moment-symbol');
+    const glow = el.querySelector('.moment-glow');
+    const label = el.querySelector('.moment-name');
+    const total = 2100;
+
+    el.animate([{ opacity: 0 }, { opacity: 1, offset: 0.1 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }],
+        { duration: total, easing: 'linear', fill: 'forwards' }).onfinish = () => el.remove();
+    if (calm) return;
+
+    symbol.animate([
+        { transform: 'scale(0.2) rotate(-180deg)', opacity: 0 },
+        { transform: 'scale(1.15) rotate(0deg)', opacity: 1, offset: 0.24 },
+        { transform: 'scale(1)', opacity: 1, offset: 0.34 },
+        { transform: 'scale(1)', opacity: 1, offset: 0.74 },
+        { transform: 'scale(1.35)', opacity: 0 }
+    ], { duration: total, easing: ease, fill: 'forwards' });
+    glow.animate([
+        { transform: 'scale(0.3)', opacity: 0 },
+        { transform: 'scale(1)', opacity: 0.9, offset: 0.3 },
+        { transform: 'scale(1.1)', opacity: 0.7, offset: 0.74 },
+        { transform: 'scale(1.4)', opacity: 0 }
+    ], { duration: total, easing: ease, fill: 'forwards' });
+    el.querySelectorAll('.moment-ring').forEach((ring, i) => {
+        ring.animate([
+            { transform: 'scale(0.4)', opacity: 0.9 },
+            { transform: 'scale(2.6)', opacity: 0 }
+        ], { duration: 1000, delay: 250 + i * 200, easing: ease, fill: 'both' });
+    });
+    label.animate([
+        { transform: 'translateY(8px)', opacity: 0 },
+        { transform: 'translateY(0)', opacity: 1, offset: 0.3 },
+        { transform: 'translateY(0)', opacity: 1, offset: 0.74 },
+        { opacity: 0 }
+    ], { duration: total, delay: 150, easing: ease, fill: 'both' });
+
+    // Ripple across the app from the figure's slot
+    const slotEl = document.getElementById('slot-' + slotIndex);
+    if (!slotEl) return;
+    const r = slotEl.getBoundingClientRect();
+    const ripple = document.createElement('div');
+    ripple.className = 'moment-ripple';
+    ripple.style.setProperty('--c', look.color);
+    ripple.style.left = (r.left + r.width / 2) + 'px';
+    ripple.style.top = (r.top + r.height / 2) + 'px';
+    document.body.appendChild(ripple);
+    const reach = Math.hypot(window.innerWidth, window.innerHeight) / 50; // ripple is 100px wide
+    ripple.animate([
+        { transform: 'translate(-50%, -50%) scale(0.5)', opacity: 0.8 },
+        { transform: `translate(-50%, -50%) scale(${reach})`, opacity: 0 }
+    ], { duration: 1100, delay: 1600, easing: ease, fill: 'both' }).onfinish = () => ripple.remove();
+}
+
 function updateAmbient() {
     const filled = slots.filter((s) => s.file);
     const colors = [...new Set(filled.map((s) => elementColor(s.file)).filter(Boolean))];
@@ -848,6 +927,7 @@ async function summon(file, name, imgSrc) {
 
             slotEl.classList.add('active');
             updateAmbient();
+            magicMoment(file, name, targetSlot);
             slotImg.src = imgSrc;
             slotImg.style.display = 'block';
 
