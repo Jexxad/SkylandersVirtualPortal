@@ -115,10 +115,10 @@ function updateRipples() {
             document.body.appendChild(ripple);
             // first wave lands as the summon moment ends
             ripple.animate([
-                { transform: 'translate(-50%, -50%) scale(1)', opacity: 0.6 },
+                { transform: 'translate(-50%, -50%) scale(1)', opacity: 0.6, easing: 'ease-out' },
                 { transform: `translate(-50%, -50%) scale(${reach})`, opacity: 0, offset: 0.8 },
                 { transform: `translate(-50%, -50%) scale(${reach})`, opacity: 0 }
-            ], { duration: 3500, delay: 1600, iterations: Infinity, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' });
+            ], { duration: 3500, delay: 1600, iterations: Infinity, fill: 'backwards' });
         }
         const r = slotEl.getBoundingClientRect();
         ripple.style.setProperty('--c', color);
