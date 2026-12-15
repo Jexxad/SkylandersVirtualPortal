@@ -1,0 +1,20 @@
+diff --git a/rpcs3/Emu/CMakeLists.txt b/rpcs3/Emu/CMakeLists.txt
+index 3e3bec1..10ab7b1 100644
+--- a/rpcs3/Emu/CMakeLists.txt
++++ b/rpcs3/Emu/CMakeLists.txt
+@@ -468,0 +469 @@ target_sources(rpcs3_emu PRIVATE
++    Io/VirtPortServer.cpp
+diff --git a/rpcs3/rpcs3qt/gui_application.cpp b/rpcs3/rpcs3qt/gui_application.cpp
+index 154c526..d301293 100644
+--- a/rpcs3/rpcs3qt/gui_application.cpp
++++ b/rpcs3/rpcs3qt/gui_application.cpp
+@@ -75,0 +76 @@ gui_application::gui_application(int& argc, char** argv) : QApplication(argc, ar
++	m_virtport_server = std::make_unique<named_thread<SkylanderVirtPortServer>>();
+diff --git a/rpcs3/rpcs3qt/gui_application.h b/rpcs3/rpcs3qt/gui_application.h
+index 01e8433..d4f3fea 100644
+--- a/rpcs3/rpcs3qt/gui_application.h
++++ b/rpcs3/rpcs3qt/gui_application.h
+@@ -15,0 +16 @@
++#include "Emu/Io/VirtPortServer.h"
+@@ -111,0 +113 @@ private:
++	std::unique_ptr<named_thread<SkylanderVirtPortServer>> m_virtport_server;

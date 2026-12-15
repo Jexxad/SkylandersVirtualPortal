@@ -1,0 +1,83 @@
+diff --git a/Source/Core/Core/IOS/USB/Emulated/Skylanders/Skylander.cpp b/Source/Core/Core/IOS/USB/Emulated/Skylanders/Skylander.cpp
+index 06338f2..66939ef 100644
+--- a/Source/Core/Core/IOS/USB/Emulated/Skylanders/Skylander.cpp
++++ b/Source/Core/Core/IOS/USB/Emulated/Skylanders/Skylander.cpp
+@@ -1303 +1303 @@ bool SkylanderPortal::RemoveSkylander(u8 sky_num)
+-u8 SkylanderPortal::LoadSkylander(std::unique_ptr<SkylanderFigure> figure)
++u8 SkylanderPortal::LoadSkylander(std::unique_ptr<SkylanderFigure> figure, u8 requested_slot)
+@@ -1317,2 +1317 @@ u8 SkylanderPortal::LoadSkylander(std::unique_ptr<SkylanderFigure> figure)
+-  // mimics spot retaining on the portal
+-  for (auto i = 0; i < MAX_SKYLANDERS; i++)
++  if (requested_slot != 0xFF)
+@@ -1320 +1319,8 @@ u8 SkylanderPortal::LoadSkylander(std::unique_ptr<SkylanderFigure> figure)
+-    if ((skylanders[i].status & 1) == 0)
++    if (requested_slot >= MAX_SKYLANDERS || (skylanders[requested_slot].status & 1) != 0)
++      return 0xFF;
++    found_slot = requested_slot;
++  }
++  else
++  {
++    // mimics spot retaining on the portal
++    for (auto i = 0; i < MAX_SKYLANDERS; i++)
+@@ -1322 +1328 @@ u8 SkylanderPortal::LoadSkylander(std::unique_ptr<SkylanderFigure> figure)
+-      if (skylanders[i].last_id == sky_serial)
++      if ((skylanders[i].status & 1) == 0)
+@@ -1324 +1330,3 @@ u8 SkylanderPortal::LoadSkylander(std::unique_ptr<SkylanderFigure> figure)
+-        DEBUG_LOG_FMT(IOS_USB, "Last Id: {}", skylanders[i].last_id);
++        if (skylanders[i].last_id == sky_serial)
++        {
++          DEBUG_LOG_FMT(IOS_USB, "Last Id: {}", skylanders[i].last_id);
+@@ -1326,3 +1334,3 @@ u8 SkylanderPortal::LoadSkylander(std::unique_ptr<SkylanderFigure> figure)
+-        found_slot = i;
+-        break;
+-      }
++          found_slot = i;
++          break;
++        }
+@@ -1330,4 +1338,5 @@ u8 SkylanderPortal::LoadSkylander(std::unique_ptr<SkylanderFigure> figure)
+-      if (i < found_slot)
+-      {
+-        DEBUG_LOG_FMT(IOS_USB, "Last Id: {}", skylanders[i].last_id);
+-        found_slot = i;
++        if (i < found_slot)
++        {
++          DEBUG_LOG_FMT(IOS_USB, "Last Id: {}", skylanders[i].last_id);
++          found_slot = i;
++        }
+diff --git a/Source/Core/Core/IOS/USB/Emulated/Skylanders/Skylander.h b/Source/Core/Core/IOS/USB/Emulated/Skylanders/Skylander.h
+index 9de058f..b90514b 100644
+--- a/Source/Core/Core/IOS/USB/Emulated/Skylanders/Skylander.h
++++ b/Source/Core/Core/IOS/USB/Emulated/Skylanders/Skylander.h
+@@ -143 +143 @@ public:
+-  u8 LoadSkylander(std::unique_ptr<SkylanderFigure> figure);
++  u8 LoadSkylander(std::unique_ptr<SkylanderFigure> figure, u8 requested_slot = 0xFF);
+diff --git a/Source/Core/DolphinQt/CMakeLists.txt b/Source/Core/DolphinQt/CMakeLists.txt
+index ad8298e..a099132 100644
+--- a/Source/Core/DolphinQt/CMakeLists.txt
++++ b/Source/Core/DolphinQt/CMakeLists.txt
+@@ -25 +25 @@ set(CMAKE_AUTORCC ON)
+-find_package(Qt6 6.2 REQUIRED COMPONENTS Core Gui Widgets Svg)
++find_package(Qt6 6.2 REQUIRED COMPONENTS Core Gui Widgets Svg Network)
+@@ -409,0 +410,2 @@ add_executable(dolphin-emu
++  VirtPortServer.cpp
++  VirtPortServer.h
+@@ -472,0 +475 @@ PRIVATE
++  Qt6::Network
+diff --git a/Source/Core/DolphinQt/MainWindow.cpp b/Source/Core/DolphinQt/MainWindow.cpp
+index 64a166e..ffc4f05 100644
+--- a/Source/Core/DolphinQt/MainWindow.cpp
++++ b/Source/Core/DolphinQt/MainWindow.cpp
+@@ -122,0 +123 @@
++#include "DolphinQt/VirtPortServer.h"
+@@ -219,0 +221,3 @@ MainWindow::MainWindow(Core::System& system, std::unique_ptr<BootParameters> boo
++  m_virtport_server = std::make_unique<VirtPortServer>();
++  m_virtport_server->Start();
++
+diff --git a/Source/Core/DolphinQt/MainWindow.h b/Source/Core/DolphinQt/MainWindow.h
+index c342dc0..68eeb02 100644
+--- a/Source/Core/DolphinQt/MainWindow.h
++++ b/Source/Core/DolphinQt/MainWindow.h
+@@ -53,0 +54 @@ class SkylanderPortalWindow;
++class VirtPortServer;
+@@ -234,0 +236 @@ private:
++  std::unique_ptr<VirtPortServer> m_virtport_server;

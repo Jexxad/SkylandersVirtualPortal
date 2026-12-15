@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#0b0c0f">
     <title>VirtPort</title>
-    <link rel="stylesheet" href="css/app.css?v=11">
+    <link rel="stylesheet" href="css/app.css?v=13">
 </head>
 <body>
     <div class="startup-container">
@@ -16,7 +16,7 @@
                 <div class="portal-inner"></div>
             </div>
 
-            <h1 id="status-text">Looking for Cemu…</h1>
+            <h1 id="status-text">Looking for Cemu, Dolphin, RPCS3, or Azahar…</h1>
             <p id="subnet-info"></p>
 
             <div id="server-list" class="server-list"></div>
@@ -61,17 +61,46 @@
             window.location.href = 'app.html';
         }
 
-        function addServerButton(ip) {
+        async function addServerButton(ip) {
             if (foundServers.has(ip)) return;
             foundServers.add(ip);
-            
+
+            let emulatorName = 'Emulator';
+            const infoController = new AbortController();
+            const infoTimeout = setTimeout(() => infoController.abort(), 600);
+            try {
+                const infoResponse = await fetch('http://' + ip + ':5678/info', {
+                    cache: 'no-store',
+                    signal: infoController.signal
+                });
+                if (infoResponse.ok) {
+                    const info = await infoResponse.json();
+                    if (info.emulator === 'Cemu') {
+                        emulatorName = 'Cemu';
+                    } else if (info.emulator === 'Dolphin') {
+                        emulatorName = 'Dolphin (Wii)';
+                    } else if (info.emulator === 'RPCS3') {
+                        emulatorName = 'RPCS3 (PS3)';
+                    } else if (info.emulator === 'Azahar' && info.portal === 'skylanders-3ds') {
+                        emulatorName = 'Azahar (3DS)';
+                    } else if (typeof info.emulator === 'string' && info.emulator.trim()) {
+                        emulatorName = info.emulator.trim();
+                    }
+                }
+            } catch (e) {
+                // Fall back to the default Cemu label if metadata is unavailable.
+            } finally {
+                clearTimeout(infoTimeout);
+            }
+
             portalRing.classList.add('portal-found');
-            statusText.textContent = 'Found Cemu';
+            statusText.textContent = 'Found ' + emulatorName;
             subnetInfo.textContent = 'Tap to connect';
             
             const btn = document.createElement('button');
             btn.className = 'server-card';
-            btn.innerHTML = Icons.svg('monitor') + '<span class="server-ip">' + ip + '</span>' + Icons.svg('chevron', 18);
+            btn.innerHTML = Icons.svg('monitor') + '<span class="server-ip"></span>' + Icons.svg('chevron', 18);
+            btn.querySelector('.server-ip').textContent = emulatorName + ' · ' + ip;
             btn.onclick = () => connectToServer(ip);
             serverList.appendChild(btn);
             
