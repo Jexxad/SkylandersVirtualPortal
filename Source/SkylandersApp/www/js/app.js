@@ -4,6 +4,7 @@ if (!serverIp) {
 }
 
 const API_BASE = 'http://' + serverIp + ':5678';
+let activeSlotCount = 8;
 
 // Generate a unique, persistent device ID for multi-player slot ownership
 let deviceId = localStorage.getItem('deviceId');
@@ -63,6 +64,34 @@ async function init() {
         window.plugins.insomnia.keepAwake();
     }
     document.addEventListener("backbutton", onBackKeyDown, false);
+
+    const infoController = new AbortController();
+    const infoTimeout = setTimeout(() => infoController.abort(), 1500);
+    try {
+        const infoResponse = await fetch(API_BASE + '/info', {
+            cache: 'no-store',
+            signal: infoController.signal
+        });
+        if (infoResponse.ok) {
+            const info = await infoResponse.json();
+            if (Number.isInteger(info.slotCount) && info.slotCount >= 1 && info.slotCount <= 8) {
+                activeSlotCount = info.slotCount;
+            }
+        }
+    } catch (e) {
+        console.warn("Emulator does not provide portal info; using the 8-slot layout.", e);
+    } finally {
+        clearTimeout(infoTimeout);
+    }
+
+    const slotsContainer = document.getElementById('slots-container');
+    if (slotsContainer) {
+        slotsContainer.classList.toggle('single-slot', activeSlotCount === 1);
+    }
+    for (let i = 0; i < slots.length; i++) {
+        const wrapper = document.getElementById('slot-' + i)?.closest('.slot-wrapper');
+        if (wrapper) wrapper.style.display = i < activeSlotCount ? '' : 'none';
+    }
 
     // Game Map Tree is no longer needed because structures are identical!
     
@@ -162,7 +191,7 @@ async function init() {
     }, 2000);
 
     // Add Stats overlay to slots
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < activeSlotCount; i++) {
         const slotEl = document.getElementById('slot-' + i);
         if (slotEl) {
             const statsDiv = document.createElement('div');
@@ -594,7 +623,7 @@ function openTopModal(bottomItem, bottomImgSrc) {
 
 async function summonSwapForce(bFile, bName, bImg, tFile, tName, tImg) {
     await summon(bFile, bName, bImg);
-    if (tFile) {
+    if (tFile && activeSlotCount > 1) {
         // small delay to ensure slot locking works smoothly
         await new Promise(r => setTimeout(r, 500));
         await summon(tFile, tName, tImg);
@@ -603,7 +632,7 @@ async function summonSwapForce(bFile, bName, bImg, tFile, tName, tImg) {
 
 // Update all slot visuals to reflect multi-player ownership
 function updateAllSlotLockUI() {
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < activeSlotCount; i++) {
         const slotEl = document.getElementById('slot-' + i);
         if (!slotEl) continue;
         const owner = slotOwners[i];
@@ -657,7 +686,7 @@ async function forceManualSync(slotIndex) {
 }
 
 async function summon(file, name, imgSrc) {
-    if (slots[0].file === file || slots[1].file === file) {
+    if (slots.slice(0, activeSlotCount).some(slot => slot.file === file)) {
         alert("This Skylander is already on the portal! Make a copy of it with + if you want to place two of the same.");
         return;
     }
@@ -667,12 +696,14 @@ async function summon(file, name, imgSrc) {
     overlay.classList.add('show');
 
     try {
-        let targetSlot = -1;
-        for (let i = 0; i < slots.length; i++) {
-            // Skip slots that are locally in use OR owned by another player
-            if (!slots[i].file && (!slotOwners[i] || slotOwners[i] === deviceId)) {
-                targetSlot = i;
-                break;
+        let targetSlot = activeSlotCount === 1 && slots[0].file ? 0 : -1;
+        if (targetSlot === -1) {
+            for (let i = 0; i < activeSlotCount; i++) {
+                // Skip slots that are locally in use OR owned by another player
+                if (!slots[i].file && (!slotOwners[i] || slotOwners[i] === deviceId)) {
+                    targetSlot = i;
+                    break;
+                }
             }
         }
         
@@ -698,7 +729,7 @@ async function summon(file, name, imgSrc) {
         if (claimRes.status === 409) {
             // Trova il prossimo slot libero non occupato da altri
             let fallbackSlot = -1;
-            for (let i = 0; i < slots.length; i++) {
+            for (let i = 0; i < activeSlotCount; i++) {
                 if (i !== targetSlot && !slots[i].file && (!slotOwners[i] || slotOwners[i] === deviceId)) {
                     fallbackSlot = i;
                     break;
@@ -718,7 +749,8 @@ async function summon(file, name, imgSrc) {
             return;
         }
 
-        const res = await fetch(API_BASE + '/upload?slot=' + targetSlot, {
+        const uploadUrl = API_BASE + '/upload?slot=' + targetSlot + '&deviceId=' + encodeURIComponent(deviceId);
+        const res = await fetch(uploadUrl, {
             method: 'POST',
             body: blob,
             headers: {
@@ -729,7 +761,7 @@ async function summon(file, name, imgSrc) {
         // 409: slot taken by another player at the last moment → try next free slot
         if (res.status === 409) {
             let fallbackSlot = -1;
-            for (let i = 0; i < slots.length; i++) {
+            for (let i = 0; i < activeSlotCount; i++) {
                 if (i !== targetSlot && !slots[i].file && (!slotOwners[i] || slotOwners[i] === deviceId)) {
                     fallbackSlot = i;
                     break;
@@ -741,7 +773,7 @@ async function summon(file, name, imgSrc) {
                 return;
             }
             targetSlot = fallbackSlot;
-            const retryRes = await fetch(API_BASE + '/upload?slot=' + targetSlot, {
+            const retryRes = await fetch(API_BASE + '/upload?slot=' + targetSlot + '&deviceId=' + encodeURIComponent(deviceId), {
                 method: 'POST',
                 body: blob,
                 headers: { 'Content-Type': 'text/plain' }
@@ -759,7 +791,7 @@ async function summon(file, name, imgSrc) {
 
         if (res.ok || res.status === 409 /* già claimed da noi */) {
             // 409 sull'upload = slot già claimed da questo device = ok procedere col SUMMON
-            // Trigger the Cemu USB emulated device to load the newly uploaded dump file
+            // Ask the emulator to expose the uploaded figure on its portal.
             const summonUrl = API_BASE + '/?cmd=SUMMON&slot=' + targetSlot + '&file=' + encodeURIComponent('SkylandersDumps/Slot' + targetSlot + '.dump') + '&deviceId=' + encodeURIComponent(deviceId);
             const summonRes = await fetch(summonUrl);
             if (!summonRes.ok) {
@@ -875,13 +907,14 @@ async function summon(file, name, imgSrc) {
             alert('Failed to send ' + name);
         }
     } catch (err) {
-        alert('Connection error to Cemu');
+        alert('Connection error to the emulator');
     } finally {
         setTimeout(() => overlay.classList.remove('show'), 500);
     }
 }
 
 async function clearSlot(slotIndex) {
+    if (slotIndex < 0 || slotIndex >= activeSlotCount) return;
     const slotEl = document.getElementById('slot-' + slotIndex);
     if (!slotEl.classList.contains('active')) return;
 
@@ -919,12 +952,12 @@ async function disconnect() {
     document.getElementById('loading-overlay').classList.add('show');
     document.getElementById('loading-text').textContent = 'Saving...';
 
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < activeSlotCount; i++) {
         if (slots[i].syncInterval) clearInterval(slots[i].syncInterval);
     }
 
     await Promise.all(
-        slots.map((slot, index) => slot.file ? forceManualSync(index) : Promise.resolve())
+        slots.slice(0, activeSlotCount).map((slot, index) => slot.file ? forceManualSync(index) : Promise.resolve())
     );
 
     if (window.NfcPortal) NfcPortal.stop();
@@ -970,7 +1003,7 @@ function clearResetTimers() {
 
 async function executeSafeReset(itemFile) {
     try {
-        for (let i = 0; i < 8; i++) {
+        for (let i = 0; i < activeSlotCount; i++) {
             if (slots[i] && slots[i].file === itemFile) {
                 await clearSlot(i);
             }
@@ -1029,7 +1062,7 @@ function startResetHold(e) {
         
         if (action === 'delete') {
             document.getElementById('loading-text').textContent = 'Deleting...';
-            for (let i = 0; i < 8; i++) {
+            for (let i = 0; i < activeSlotCount; i++) {
                 if (slots[i] && slots[i].file === target) {
                     await clearSlot(i);
                 }
