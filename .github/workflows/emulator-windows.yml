@@ -49,6 +49,8 @@ jobs:
           Copy-Item "$env:GITHUB_WORKSPACE/Source/Dolphin/VirtPortServer.h" "Source/Core/DolphinQt/"
           git apply --unidiff-zero --check "$env:GITHUB_WORKSPACE/Source/Dolphin/integration.patch"
           git apply --unidiff-zero "$env:GITHUB_WORKSPACE/Source/Dolphin/integration.patch"
+          # Dolphin deploys from its bundled Qt, which has no Qt Network; take it from the same Qt version
+          Copy-Item "$env:QT_ROOT_DIR/bin/Qt6Network.dll" "Externals/Qt/Qt6.8.3/x64/bin/"
 
       - name: Configure Dolphin
         run: cmake -S dolphin -B dolphin/Build -A x64 -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$env:QT_ROOT_DIR"
@@ -111,6 +113,12 @@ jobs:
           Copy-Item "$env:GITHUB_WORKSPACE/Source/RPCS3/VirtPortServer.h" "rpcs3/Emu/Io/"
           git apply --unidiff-zero --check "$env:GITHUB_WORKSPACE/Source/RPCS3/integration.patch"
           git apply --unidiff-zero "$env:GITHUB_WORKSPACE/Source/RPCS3/integration.patch"
+          # MSBuild uses emucore.vcxproj, not CMake
+          $proj = "rpcs3/emucore.vcxproj"
+          $line = '<ClCompile Include="Emu\Io\Skylander.cpp" />'
+          $text = Get-Content $proj -Raw
+          if (-not $text.Contains($line)) { throw "emucore.vcxproj changed" }
+          $text.Replace($line, $line + "`r`n    " + '<ClCompile Include="Emu\Io\VirtPortServer.cpp" />') | Set-Content $proj -NoNewline
 
       - name: Setup NuGet
         uses: nuget/setup-nuget@v2
