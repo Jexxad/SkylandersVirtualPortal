@@ -5,11 +5,13 @@ on:
     paths:
       - 'Source/Dolphin/**'
       - 'Source/RPCS3/**'
+      - 'Source/Azahar/**'
       - '.github/workflows/emulator-windows.yml'
   pull_request:
     paths:
       - 'Source/Dolphin/**'
       - 'Source/RPCS3/**'
+      - 'Source/Azahar/**'
       - '.github/workflows/emulator-windows.yml'
   workflow_dispatch:
 
@@ -148,4 +150,56 @@ jobs:
         with:
           name: RPCS3-VirtPort-Windows-x64
           path: artifacts/*
+          if-no-files-found: error
+
+  azahar:
+    name: Azahar Windows x64
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Disable line ending translation
+        run: git config --global core.autocrlf input
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/checkout@v4
+        with:
+          repository: tsapZ/azahar
+          ref: cdcf589fb9a287c72d2140a545636bdb02dfbc92
+          path: azahar
+          submodules: recursive
+
+      - name: Apply VirtPort bridge
+        working-directory: azahar
+        run: |
+          cp "$GITHUB_WORKSPACE/Source/Azahar/virtport_server.cpp" "$GITHUB_WORKSPACE/Source/Azahar/virtport_server.h" src/citra_qt/
+          git apply "$GITHUB_WORKSPACE/Source/Azahar/integration.patch"
+
+      - uses: azahar-emu/msvc-dev-cmd@v1
+
+      - name: Install build tools
+        run: choco install ninja wget
+
+      - name: Install Vulkan SDK
+        run: |
+          wget https://sdk.lunarg.com/sdk/download/1.4.304.1/windows/VulkanSDK-1.4.304.1-Installer.exe -O D:/a/_temp/vulkan.exe
+          D:/a/_temp/vulkan.exe --accept-licenses --default-answer --confirm-command install
+
+      - name: Build Azahar
+        working-directory: azahar
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build
+          cmake --build build --target bundle
+
+      - name: Package Azahar
+        shell: pwsh
+        run: Compress-Archive -Path azahar/build/bundle/* -DestinationPath Azahar_virtport_windows_x64.zip -Force
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Azahar-VirtPort-Windows-x64
+          path: Azahar_virtport_windows_x64.zip
           if-no-files-found: error
