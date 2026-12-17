@@ -2,88 +2,97 @@
 
 # VirtPort
 
-VirtPort turns an Android phone into a Skylanders Portal of Power for Cemu (Wii U), Dolphin (Wii), RPCS3 (PS3), and Azahar (Nintendo 3DS). You run a compatible emulator bridge on your PC, open the app on your phone, and the two talk over Wi-Fi. Placing a Skylander in the app puts it on the portal in-game.
+**Your Android phone becomes the Skylanders Portal of Power for an emulator on your PC.** Tap a Skylander in the app and it lands in the game, over Wi-Fi.
 
-You don't need the real portal or the real figures. The app ships with `.dump` files for the whole collection, and progress (XP, gold, upgrades) is saved back into those files as you play, the same way a real figure stores it. It handles Skylanders, traps, Creation Crystals and vehicles. You can also send a levelled-up character or a custom Creation Crystal to a friend as a QR code.
+- No real portal or figures needed. The app comes with the whole collection.
+- Progress (XP, gold, upgrades) saves back into each figure, like a real toy.
+- Got real figures? Put one on the back of your phone and it shows up in the game.
+- Send a levelled-up character to a friend as a QR code.
 
-If you do have real figures, the app can use them too. Put one on the back of your phone and it shows up in the game. Take it off and it leaves. See [Using real figures](#using-real-figures) below.
+## Quick start
 
-## Setup
+1. Download the app and the emulator for your game:
 
-Download the two files:
+   | Game console | Download for your PC | Start it with |
+   |---|---|---|
+   | Wii U | [Cemu_4_virtport.zip](https://github.com/Jexxad/SkylandersVirtualPortal/releases/latest/download/Cemu_4_virtport.zip) | `Cemu.exe` |
+   | Wii | [Dolphin_virtport_windows_x64.zip](https://github.com/Jexxad/SkylandersVirtualPortal/releases/latest/download/Dolphin_virtport_windows_x64.zip) | `Dolphin.exe` |
+   | PS3 | [RPCS3_virtport_windows_x64.7z](https://github.com/Jexxad/SkylandersVirtualPortal/releases/latest/download/RPCS3_virtport_windows_x64.7z) (open with 7-Zip) | `rpcs3.exe` |
+   | 3DS | [Azahar_virtport_windows_x64.zip](https://github.com/Jexxad/SkylandersVirtualPortal/releases/latest/download/Azahar_virtport_windows_x64.zip) | `azahar.exe` |
 
-- [Cemu_4_virtport.zip](https://github.com/Jexxad/SkylandersVirtualPortal/releases/latest/download/Cemu_4_virtport.zip) for your PC
-- [VirtPort.apk](https://github.com/Jexxad/SkylandersVirtualPortal/releases/latest/download/VirtPort.apk) for your phone (always the latest version)
+   Phone: [VirtPort.apk](https://github.com/Jexxad/SkylandersVirtualPortal/releases/latest/download/VirtPort.apk)
 
-Older versions are on the [Releases](../../releases) page.
+2. On the PC: extract the emulator, run it, and start a Skylanders game. If Windows asks about network access, click **Allow**.
+3. On the phone: install `VirtPort.apk` (allow installs from unknown sources if asked).
+4. Put the phone and PC on the same Wi-Fi.
+5. Open the app and tap your PC when it shows up. Then tap a Skylander to place it.
 
-On your PC, extract the zip somewhere, run `Cemu.exe` and start a Skylanders game.
+Games are not included. Use your own legally obtained copies.
 
-On your phone, install `VirtPort.apk`. Android will probably ask you to allow installs from unknown sources. Make sure the phone and the PC are on the same Wi-Fi network.
+**PC not showing up?** Tap "Connect Manually" and type the PC's IP address. Still nothing: check the Windows firewall allows the emulator.
 
-Open the app and it'll scan the network for a compatible Cemu, Dolphin, RPCS3, or Azahar bridge. Tap your PC's IP address when it shows up (or use "Connect Manually" if it doesn't). From the portal screen, tap a Skylander in the library to place it in the game.
+**Had the original VirtPort app installed?** Uninstall it first; the two are signed differently. That deletes its saved progress, so QR-send anything you want to keep to yourself before you do.
 
-### Dolphin and RPCS3
-
-Dolphin and RPCS3 bridges use the same VirtPort Wi-Fi protocol and port (`5678`) as Cemu. The app automatically reads each bridge's `/info` metadata and displays whether it found Dolphin or RPCS3. The bridge must report a valid `slotCount` (from 1 to 8) for its supported portal slots.
-
-Use a Dolphin or RPCS3 build with the VirtPort portal bridge enabled, start the matching Skylanders game, and connect the phone and PC to the same Wi-Fi network. Then select the Dolphin or RPCS3 entry shown by VirtPort.
-
-The companion source patches are in `Source/Dolphin/` and `Source/RPCS3/`. They target the official repositories:
-
-- [dolphin-emu/dolphin](https://github.com/dolphin-emu/dolphin)
-- [RPCS3/rpcs3](https://github.com/RPCS3/rpcs3)
-
-Both patches add the same HTTP endpoints used by the app:
-`/ping`, `/info`, `/heartbeat`, `/slots`, `/claim`, `/upload`, `/download`,
-and `SUMMON`/`CLEAR`.
-
-Windows x64 builds with the bridge enabled are produced by
-[Build Windows Emulators](.github/workflows/emulator-windows.yml). Run it from
-the repository's Actions tab and download the `Dolphin-VirtPort-Windows-x64`
-and `RPCS3-VirtPort-Windows-x64` artifacts when both jobs finish. The workflow
-pins the upstream source revisions in its checkout steps; update the matching
-integration patches and pins together when upgrading either emulator.
-
-### 3DS games with Azahar
-
-The 3DS games use a one-figure portal. `Source/Azahar/` adds the VirtPort Wi-Fi bridge (port `5678`) to the [Azahar Skylanders fork](https://github.com/tsapZ/azahar/tree/skylanders), and the "Build Windows Emulators" workflow builds it as `Azahar-VirtPort-Windows-x64`. Start a 3DS Skylanders game in that build, then pick the Azahar entry in VirtPort. The game's progress on the figure comes back to the app while you play. Use your own legally obtained game dump.
-
-If you already have the original VirtPort app installed, you'll need to uninstall it before installing this one, because the two builds are signed differently. Uninstalling deletes the progress stored in the app, so send anything you want to keep to yourself with QR first.
+The Dolphin, RPCS3 and Azahar builds are new and not fully tested with every game yet. Older versions are on the [Releases](../../releases) page.
 
 ## Using real figures
 
-This needs a phone that can read MIFARE Classic tags, which is what Skylanders figures use. That means a phone with an NXP NFC chip. Most Samsung phones have one. A lot of Pixels and other phones don't, and the app will tell you if yours can't read them.
+You need a phone that reads MIFARE Classic tags (an NXP NFC chip). Most Samsung phones do; many Pixels don't. The app tells you if yours can't.
 
-To play with a figure, connect to Cemu as usual, tap 📡 in the top bar and start the NFC Portal. Put the figure flat on the back of the phone. The first time, the app gives it its own copy in your library, named after the figure's nickname, and places it on the portal. Take it off the phone and it's removed from the portal, with its progress synced into the app first.
+**Play with a figure**
 
-If you tick "Save progress back to the figure", new progress from the game gets written to the toy every few seconds while it's sitting on the phone, like a real portal does. The bar above the portal shows when it last saved. Only the save data is ever written. The figure's ID and lock settings are never touched (Skylanders figures don't allow it anyway), so if a save gets cut off, put the figure back and it'll finish.
+1. Connect to your emulator as usual.
+2. Tap 📡 in the top bar and start the NFC Portal.
+3. Put the figure flat on the back of the phone.
 
-The phone has one NFC antenna, so it reads one figure at a time. You can still add other characters from the library by hand. If the progress on a figure and the progress in the app don't match when you put it down, for example because you played it on a real console in between, the app asks which one to keep.
+The first time, the app makes a library copy named after the figure and places it on the portal. Lift the figure off and it leaves the portal, with its progress synced into the app first.
 
-To copy a figure into your library without playing, use "Import Real Figure" on the start screen (or 📡, then "Import a figure instead"). Hold the figure on the phone for a second or two, then save it as a new copy or replace the existing library entry. Importing only reads the figure.
+- **"Save progress back to the figure"** writes new progress to the toy every few seconds while it's on the phone. Only save data is written, never the figure's ID or locks. If a save is cut off, put the figure back and it finishes.
+- **One figure at a time.** The phone has one NFC antenna. You can still add others from the library by hand.
+- **Progress doesn't match?** (say you played it on a real console) The app asks which one to keep.
 
-## What's in this repo
+**Copy a figure without playing:** tap "Import Real Figure" on the start screen, hold the figure on the phone for a second or two, then save it as a new copy or replace the library entry. This only reads the figure.
 
-`Source/SkylandersApp/` is the Cordova app. Two parts of it are specific to real figures:
+## For developers
 
-- `local-plugins/cordova-plugin-skylander-nfc/` is a small native Android plugin that reads and writes figures. Each sector on a figure is locked with a key derived from the tag's ID, and the plugin works those keys out. It also handles the live portal mode, including noticing when a figure is lifted off.
-- `tools/build-figure-index.js` regenerates `www/assets/dump/figure_index.json`, which maps a figure's character and variant ID to its library file. That's how a scanned figure gets recognised. Run it again if you add or rename dumps.
+| Folder | What it is |
+|---|---|
+| `Source/SkylandersApp/` | The Cordova app. GitHub Actions builds the APK on every push ([android.yml](.github/workflows/android.yml)). |
+| `Source/SkylandersApp/local-plugins/cordova-plugin-skylander-nfc/` | Native Android plugin that reads and writes real figures (works out each sector's key from the tag ID) and runs the live NFC portal. |
+| `Source/SkylandersApp/tools/build-figure-index.js` | Rebuilds `www/assets/dump/figure_index.json`, which matches a scanned figure to its library file. Run it after adding or renaming dumps. |
+| `Source/Cemu/` | Modified Cemu source with the Wi-Fi bridge. |
+| `Source/Dolphin/`, `Source/RPCS3/`, `Source/Azahar/` | The bridge for each emulator plus a patch that hooks it in. |
 
-`Source/Cemu/` is the modified Cemu source. GitHub Actions builds a debug APK on every push that changes the app (see `.github/workflows/android.yml`).
+### The Wi-Fi bridge
 
-## Cemu changes
+Every emulator runs the same small HTTP server on port `5678`. The app uses:
 
-These files were added or changed in Cemu:
+- `/ping`: finds emulators on the network (answers `PONG`)
+- `/info`: names the emulator and its slot count, for example `{"emulator":"Azahar","portal":"skylanders-3ds","slotCount":1}`
+- `/upload`, `/download`: send a figure to a slot, fetch its updated save
+- `/?cmd=SUMMON`, `/?cmd=CLEAR`: place or remove a figure
+- `/heartbeat`, `/claim`, `/slots`: which phone owns which slot. A figure comes off if its phone goes quiet for 10 seconds.
 
-- `src/Cafe/OS/libs/nsyshid/Skylander.cpp`, which also sets the USB polling rate to 33 ms to match the real portal
+### Building the emulators
+
+[Build Windows Emulators](.github/workflows/emulator-windows.yml) builds Dolphin, RPCS3 and Azahar for Windows on every push that changes their bridge. It checks out a pinned commit of each upstream project, copies the bridge in, applies the patch, and uploads `Dolphin-`, `RPCS3-` and `Azahar-VirtPort-Windows-x64` artifacts. Takes about 45 minutes.
+
+Upstream sources: [dolphin-emu/dolphin](https://github.com/dolphin-emu/dolphin), [RPCS3/rpcs3](https://github.com/RPCS3/rpcs3), [tsapZ/azahar](https://github.com/tsapZ/azahar/tree/skylanders) (the Azahar fork that emulates the 3DS portal). To upgrade one, change its pinned commit and fix its patch together.
+
+### Cemu changes
+
+Added or changed in Cemu:
+
+- `src/Cafe/OS/libs/nsyshid/Skylander.cpp` (also sets USB polling to 33 ms, like the real portal)
 - `src/Cafe/OS/libs/nsyshid/SkylanderXbox360.cpp`
-- `src/gui/wxgui/EmulatedUSBDevices/SkylanderServer.cpp`
-- `src/gui/wxgui/EmulatedUSBDevices/SkylanderServer.h`
+- `src/gui/wxgui/EmulatedUSBDevices/SkylanderServer.cpp` and `.h` (the Wi-Fi bridge)
 
-`SkylanderServer` is a small HTTP server inside Cemu's emulated USB devices module. The phone uses it to upload `.dump` files into portal slots, place and remove figures, and download the updated saves.
+To port to a newer Cemu:
 
-To port this to a newer Cemu, clone the version you want from the [Cemu repo](https://github.com/cemu-project/Cemu), copy those four files from `Source/Cemu/src/` into the same paths, add `SkylanderServer.cpp` to the relevant `CMakeLists.txt` and make sure the networking libraries it needs are linked. Then build as described in Cemu's [BUILD.md](https://github.com/cemu-project/Cemu/blob/main/BUILD.md).
+1. Clone it from [cemu-project/Cemu](https://github.com/cemu-project/Cemu).
+2. Copy those four files from `Source/Cemu/src/` to the same paths.
+3. Add `SkylanderServer.cpp` to the matching `CMakeLists.txt` and link the networking libraries it needs.
+4. Build with Cemu's [BUILD.md](https://github.com/cemu-project/Cemu/blob/main/BUILD.md).
 
 ## Planned
 
@@ -92,8 +101,9 @@ To port this to a newer Cemu, clone the version you want from the [Cemu repo](ht
 
 ## Credits
 
-VirtPort was originally created by [TonyHacker03](https://github.com/TonyHacker03/SkylandersVirtualPortal). This repository adds support for real figures over NFC.
-
-Element symbols are by Inklander, used with credit as their terms ask.
-
-Cemu is made by the Cemu team (Exzap and contributors) and is licensed under the Mozilla Public License 2.0. See [cemu.info](https://cemu.info/) and the [Cemu GitHub repo](https://github.com/cemu-project/Cemu).
+- VirtPort was created by [TonyHacker03](https://github.com/TonyHacker03/SkylandersVirtualPortal). This repository adds real figures over NFC and the Dolphin, RPCS3 and Azahar bridges.
+- Dolphin and RPCS3 bridges started by vishnuduttvipin11-sys.
+- 3DS portal emulation in Azahar by [tsapZ](https://github.com/tsapZ/azahar/tree/skylanders).
+- Element symbols by Inklander, used with credit as their terms ask.
+- Cemu is by the Cemu team (Exzap and contributors), licensed under the Mozilla Public License 2.0. See [cemu.info](https://cemu.info/).
+- Dolphin, RPCS3 and Azahar are made by their own teams and licensed under the GPL.
