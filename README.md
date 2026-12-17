@@ -2,7 +2,7 @@
 
 # VirtPort
 
-VirtPort turns an Android phone into a Skylanders Portal of Power for Cemu (Wii U), Dolphin (Wii), and RPCS3 (PS3). You run a compatible emulator bridge on your PC, open the app on your phone, and the two talk over Wi-Fi. Placing a Skylander in the app puts it on the portal in-game.
+VirtPort turns an Android phone into a Skylanders Portal of Power for Cemu (Wii U), Dolphin (Wii), RPCS3 (PS3), and Azahar (Nintendo 3DS). You run a compatible emulator bridge on your PC, open the app on your phone, and the two talk over Wi-Fi. Placing a Skylander in the app puts it on the portal in-game.
 
 You don't need the real portal or the real figures. The app ships with `.dump` files for the whole collection, and progress (XP, gold, upgrades) is saved back into those files as you play, the same way a real figure stores it. It handles Skylanders, traps, Creation Crystals and vehicles. You can also send a levelled-up character or a custom Creation Crystal to a friend as a QR code.
 
@@ -21,7 +21,7 @@ On your PC, extract the zip somewhere, run `Cemu.exe` and start a Skylanders gam
 
 On your phone, install `VirtPort.apk`. Android will probably ask you to allow installs from unknown sources. Make sure the phone and the PC are on the same Wi-Fi network.
 
-Open the app and it'll scan the network for a compatible Cemu, Dolphin, or RPCS3 bridge. Tap your PC's IP address when it shows up (or use "Connect Manually" if it doesn't). From the portal screen, tap a Skylander in the library to place it in the game.
+Open the app and it'll scan the network for a compatible Cemu, Dolphin, RPCS3, or Azahar bridge. Tap your PC's IP address when it shows up (or use "Connect Manually" if it doesn't). From the portal screen, tap a Skylander in the library to place it in the game.
 
 ### Dolphin and RPCS3
 
@@ -45,9 +45,9 @@ and `RPCS3-VirtPort-Windows-x64` artifacts when both jobs finish. The workflow
 pins the upstream source revisions in its checkout steps; update the matching
 integration patches and pins together when upgrading either emulator.
 
-### 3DS games (not supported yet)
+### 3DS games with Azahar
 
-The [Azahar Skylanders fork](https://github.com/tsapZ/azahar/tree/skylanders) emulates the 3DS portal, but you place figures from its own menu. It has no Wi-Fi bridge, so VirtPort can't connect to it yet.
+The 3DS games use a one-figure portal. `Source/Azahar/` adds the VirtPort Wi-Fi bridge (port `5678`) to the [Azahar Skylanders fork](https://github.com/tsapZ/azahar/tree/skylanders), and the "Build Windows Emulators" workflow builds it as `Azahar-VirtPort-Windows-x64`. Start a 3DS Skylanders game in that build, then pick the Azahar entry in VirtPort. The game's progress on the figure comes back to the app while you play. Use your own legally obtained game dump.
 
 If you already have the original VirtPort app installed, you'll need to uninstall it before installing this one, because the two builds are signed differently. Uninstalling deletes the progress stored in the app, so send anything you want to keep to yourself with QR first.
 
