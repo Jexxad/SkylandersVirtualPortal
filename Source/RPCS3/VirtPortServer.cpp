@@ -1,7 +1,6 @@
 #include "stdafx.h"
-#include "VirtPortServer.h"
-#include "Emu/Io/Skylander.h"
 
+// before anything that pulls in <windows.h> (libusb via Skylander.h), or WinSock 1 clashes
 #ifdef _WIN32
 #include <WinSock2.h>
 #include <ws2tcpip.h>
@@ -11,6 +10,9 @@
 #include <sys/socket.h>
 #include <unistd.h>
 #endif
+
+#include "VirtPortServer.h"
+#include "Emu/Io/Skylander.h"
 
 #include <algorithm>
 #include <array>
