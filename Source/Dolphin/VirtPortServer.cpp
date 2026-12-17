@@ -152,22 +152,22 @@ private:
     {
       socket->write(HttpResponse(""));
     }
-    else if (url.path() == "/ping")
+    else if (url.path() == QLatin1String("/ping"))
     {
       socket->write(HttpResponse("PONG"));
     }
-    else if (url.path() == "/info")
+    else if (url.path() == QLatin1String("/info"))
     {
       socket->write(HttpResponse("{\"emulator\":\"Dolphin\",\"portal\":\"skylanders-wii\",\"slotCount\":8}",
                                  "application/json"));
     }
-    else if (url.path() == "/heartbeat")
+    else if (url.path() == QLatin1String("/heartbeat"))
     {
       if (!device_id.isEmpty())
         m_device_heartbeats[device_id] = QDateTime::currentSecsSinceEpoch();
       socket->write(HttpResponse("OK"));
     }
-    else if (url.path() == "/slots")
+    else if (url.path() == QLatin1String("/slots"))
     {
       QByteArray json("{\"slots\":[");
       for (int i = 0; i < 8; ++i)
@@ -180,7 +180,7 @@ private:
       json += "]}";
       socket->write(HttpResponse(json, "application/json"));
     }
-    else if (url.path() == "/claim" && method == "GET")
+    else if (url.path() == QLatin1String("/claim") && method == "GET")
     {
       bool valid_slot = false;
       const int slot = query.queryItemValue(QStringLiteral("slot")).toInt(&valid_slot);
@@ -195,7 +195,7 @@ private:
         socket->write(HttpResponse("CLAIMED"));
       }
     }
-    else if (url.path() == "/download")
+    else if (url.path() == QLatin1String("/download"))
     {
       bool valid_slot = false;
       const int slot = query.queryItemValue(QStringLiteral("slot")).toInt(&valid_slot);
@@ -210,7 +210,7 @@ private:
           socket->write(HttpResponse("File not found", "text/plain", "404 Not Found"));
       }
     }
-    else if (url.path() == "/upload" && method == "POST")
+    else if (url.path() == QLatin1String("/upload") && method == "POST")
     {
       bool valid_slot = false;
       const int slot = query.queryItemValue(QStringLiteral("slot")).toInt(&valid_slot);
@@ -244,7 +244,7 @@ private:
           socket->write(HttpResponse("Failed to write file", "text/plain", "500 Internal Server Error"));
       }
     }
-    else if (url.path() == "/" && query.queryItemValue("cmd").toUpper() == "SUMMON")
+    else if (url.path() == QLatin1String("/") && query.queryItemValue(QStringLiteral("cmd")).toUpper() == QLatin1String("SUMMON"))
     {
       bool valid_slot = false;
       const int slot = query.queryItemValue(QStringLiteral("slot")).toInt(&valid_slot);
@@ -275,7 +275,7 @@ private:
         }
       }
     }
-    else if (url.path() == "/" && query.queryItemValue("cmd").toUpper() == "CLEAR")
+    else if (url.path() == QLatin1String("/") && query.queryItemValue(QStringLiteral("cmd")).toUpper() == QLatin1String("CLEAR"))
     {
       bool valid_slot = false;
       const int slot = query.queryItemValue(QStringLiteral("slot")).toInt(&valid_slot);
