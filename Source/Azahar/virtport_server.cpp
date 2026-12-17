@@ -36,6 +36,7 @@ QByteArray HttpResponse(const QByteArray& body, const QByteArray& content_type =
 }
 
 bool ReadRequest(QTcpSocket* socket, QByteArray& request) {
+    request += socket->readAll(); // readyRead already fired: the start of the request is waiting
     while (!request.contains("\r\n\r\n")) {
         if (!socket->waitForReadyRead(1500))
             return false;
@@ -114,7 +115,8 @@ private:
 
     void Accept() {
         while (QTcpSocket* socket = nextPendingConnection()) {
-            connect(socket, &QTcpSocket::readyRead, this, [this, socket] { Handle(socket); });
+            connect(socket, &QTcpSocket::readyRead, this, [this, socket] { Handle(socket); },
+                Qt::SingleShotConnection);
             connect(socket, &QTcpSocket::disconnected, socket, &QTcpSocket::deleteLater);
         }
     }
