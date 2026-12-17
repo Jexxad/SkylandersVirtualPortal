@@ -99,7 +99,7 @@ function magicMoment(file, name, slotIndex) {
 
 }
 
-// While a figure is on the portal, waves of its colour keep spreading from its slot.
+// While a figure is on the portal, waves of its colour keep spreading from the middle of the portal.
 function updateRipples() {
     const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
     const reach = window.innerHeight / 60; // ripple is 60px wide; reaches about the top of the screen
@@ -118,9 +118,9 @@ function updateRipples() {
                 { transform: 'translate(-50%, -50%) scale(1)', opacity: 0.6, easing: 'ease-out' },
                 { transform: `translate(-50%, -50%) scale(${reach})`, opacity: 0, offset: 0.8 },
                 { transform: `translate(-50%, -50%) scale(${reach})`, opacity: 0 }
-            ], { duration: 3500, delay: 1600, iterations: Infinity, fill: 'backwards' });
+            ], { duration: 3500, delay: 1600 + i * 700, iterations: Infinity, fill: 'backwards' }); // several figures take turns
         }
-        const r = slotEl.getBoundingClientRect();
+        const r = document.getElementById('portal-container').getBoundingClientRect();
         ripple.style.setProperty('--c', color);
         ripple.style.left = (r.left + r.width / 2) + 'px';
         ripple.style.top = (r.top + r.height / 2) + 'px';
