@@ -19,6 +19,7 @@
    | Wii | [Dolphin_virtport_windows_x64.zip](https://github.com/Jexxad/SkylandersVirtualPortal/releases/latest/download/Dolphin_virtport_windows_x64.zip) | `Dolphin.exe` |
    | PS3 | [RPCS3_virtport_windows_x64.7z](https://github.com/Jexxad/SkylandersVirtualPortal/releases/latest/download/RPCS3_virtport_windows_x64.7z) (open with 7-Zip) | `rpcs3.exe` |
    | 3DS | [Azahar_virtport_windows_x64.zip](https://github.com/Jexxad/SkylandersVirtualPortal/releases/latest/download/Azahar_virtport_windows_x64.zip) | `azahar.exe` |
+   | Android (Battlegrounds) | No download: add [the bridge](Source/Battlegrounds/) to the [Battlegrounds revival](https://github.com/ilikeskylandersidk/Skylanders-Battlegrounds-Revival) Manager | the Manager |
 
    Phone: [VirtPort.apk](https://github.com/Jexxad/SkylandersVirtualPortal/releases/latest/download/VirtPort.apk)
 
@@ -61,7 +62,7 @@ The first time, the app makes a library copy named after the figure and places i
 | `Source/SkylandersApp/local-plugins/cordova-plugin-skylander-nfc/` | Native Android plugin that reads and writes real figures (works out each sector's key from the tag ID) and runs the live NFC portal. |
 | `Source/SkylandersApp/tools/build-figure-index.js` | Rebuilds `www/assets/dump/figure_index.json`, which matches a scanned figure to its library file. Run it after adding or renaming dumps. |
 | `Source/Cemu/` | Modified Cemu source with the Wi-Fi bridge. |
-| `Source/Dolphin/`, `Source/RPCS3/`, `Source/Azahar/` | The bridge for each emulator plus a patch that hooks it in. |
+| `Source/Dolphin/`, `Source/RPCS3/`, `Source/Azahar/`, `Source/Battlegrounds/` | The bridge for each emulator plus a patch that hooks it in. |
 
 ### The Wi-Fi bridge
 
@@ -104,6 +105,7 @@ To port to a newer Cemu:
 - VirtPort was created by [TonyHacker03](https://github.com/TonyHacker03/SkylandersVirtualPortal). This repository adds real figures over NFC and the Dolphin, RPCS3 and Azahar bridges.
 - Dolphin and RPCS3 bridges started by vishnuduttvipin11-sys.
 - 3DS portal emulation in Azahar by [tsapZ](https://github.com/tsapZ/azahar/tree/skylanders).
+- Skylanders Battlegrounds revival by [ilikeskylandersidk](https://github.com/ilikeskylandersidk/Skylanders-Battlegrounds-Revival).
 - Element symbols by Inklander, used with credit as their terms ask.
 - Cemu is by the Cemu team (Exzap and contributors), licensed under the Mozilla Public License 2.0. See [cemu.info](https://cemu.info/).
 - Dolphin, RPCS3 and Azahar are made by their own teams and licensed under the GPL.

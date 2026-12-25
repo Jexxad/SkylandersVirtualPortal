@@ -5,6 +5,11 @@ if (!serverIp) {
 
 const API_BASE = 'http://' + serverIp + ':5678';
 let activeSlotCount = 8;
+let serverInfo = {}; // GET /info
+const isBattlegrounds = () => serverInfo.emulator === 'Battlegrounds';
+// Battlegrounds Swapper Mode: slots 3 and 4 hold the other half of the Swap Force figure in slot 0 / 1
+let bgSwapperMode = localStorage.getItem('bgSwapperMode') === '1';
+const bgSwapperOn = () => isBattlegrounds() && activeSlotCount > 3;
 
 // Generate a unique, persistent device ID for multi-player slot ownership
 let deviceId = localStorage.getItem('deviceId');
@@ -213,8 +218,10 @@ async function init() {
         });
         if (infoResponse.ok) {
             const info = await infoResponse.json();
-            if (Number.isInteger(info.slotCount) && info.slotCount >= 1 && info.slotCount <= 8) {
-                activeSlotCount = info.slotCount;
+            serverInfo = info || {};
+            const count = isBattlegrounds() && bgSwapperMode ? info.swapperSlotCount : info.slotCount;
+            if (Number.isInteger(count) && count >= 1 && count <= 8) {
+                activeSlotCount = count;
             }
         }
     } catch (e) {
@@ -332,8 +339,9 @@ async function init() {
         }
     }, 2000);
 
-    // Add Stats overlay to slots
-    for (let i = 0; i < activeSlotCount; i++) {
+    // Add Stats overlay to slots (Battlegrounds: also the Swapper slots, so Swapper Mode can switch on later)
+    const statSlotCount = isBattlegrounds() ? Math.max(activeSlotCount, Math.min(serverInfo.swapperSlotCount || 0, 8)) : activeSlotCount;
+    for (let i = 0; i < statSlotCount; i++) {
         const slotEl = document.getElementById('slot-' + i);
         if (slotEl) {
             const statsDiv = document.createElement('div');
@@ -347,6 +355,8 @@ async function init() {
             if (wrapper) wrapper.appendChild(statsDiv);
         }
     }
+
+    if (isBattlegrounds()) setupBattlegrounds();
 
     // Hide overlay
     document.getElementById('loading-overlay').classList.remove('show');
@@ -845,9 +855,11 @@ async function summon(file, name, imgSrc) {
     overlay.classList.add('show');
 
     try {
-        let targetSlot = activeSlotCount === 1 && slots[0].file ? 0 : -1;
+        // Swapper Mode: slots 3 and 4 are only for Swap Force halves
+        const pickCount = bgSwapperOn() && !swapHalf(file) ? 3 : activeSlotCount;
+        let targetSlot = activeSlotCount === 1 && slots[0].file ? 0 : bgPartnerSlot(file);
         if (targetSlot === -1) {
-            for (let i = 0; i < activeSlotCount; i++) {
+            for (let i = 0; i < pickCount; i++) {
                 // Skip slots that are locally in use OR owned by another player
                 if (!slots[i].file && (!slotOwners[i] || slotOwners[i] === deviceId)) {
                     targetSlot = i;
@@ -878,7 +890,7 @@ async function summon(file, name, imgSrc) {
         if (claimRes.status === 409) {
             // Trova il prossimo slot libero non occupato da altri
             let fallbackSlot = -1;
-            for (let i = 0; i < activeSlotCount; i++) {
+            for (let i = 0; i < pickCount; i++) {
                 if (i !== targetSlot && !slots[i].file && (!slotOwners[i] || slotOwners[i] === deviceId)) {
                     fallbackSlot = i;
                     break;
@@ -910,7 +922,7 @@ async function summon(file, name, imgSrc) {
         // 409: slot taken by another player at the last moment → try next free slot
         if (res.status === 409) {
             let fallbackSlot = -1;
-            for (let i = 0; i < activeSlotCount; i++) {
+            for (let i = 0; i < pickCount; i++) {
                 if (i !== targetSlot && !slots[i].file && (!slotOwners[i] || slotOwners[i] === deviceId)) {
                     fallbackSlot = i;
                     break;
@@ -1239,4 +1251,157 @@ function stopResetHold() {
         progressEl.style.transition = 'width 0.3s ease-out';
         progressEl.style.width = '0%';
     }
+}
+
+/* Battlegrounds Manager */
+function swapHalf(file) {
+    if (file.includes(' Top.dump') || file.includes(' Top - ')) return 'Top';
+    if (file.includes(' Bottom.dump') || file.includes(' Bottom - ')) return 'Bottom';
+    return null;
+}
+
+const slotIsFree = (i) => !slots[i].file && (!slotOwners[i] || slotOwners[i] === deviceId);
+
+// Swapper Mode: a half goes next to the opposite half already on slot 0 or 1 (0<->3, 1<->4). -1 = no preference.
+function bgPartnerSlot(file) {
+    const half = swapHalf(file);
+    if (!bgSwapperOn() || !half) return -1;
+    for (const [a, b] of [[0, 3], [1, 4], [3, 0], [4, 1]]) {
+        const other = slots[a].file && swapHalf(slots[a].file);
+        if (other && other !== half && slotIsFree(b)) return b;
+    }
+    return -1;
+}
+
+const BG_CAPTIONS = ['1', '2', 'Chest', '1 · other half', '2 · other half'];
+
+function setupBattlegrounds() {
+    document.body.classList.add('battlegrounds');
+    document.getElementById('breadcrumb-container').classList.add('has-badge');
+    document.getElementById('bg-badge').style.display = '';
+    document.getElementById('bg-trophy-btn').style.display = '';
+    const swapperBtn = document.getElementById('bg-swapper-btn');
+    if (Number.isInteger(serverInfo.swapperSlotCount) && serverInfo.swapperSlotCount > 3) swapperBtn.style.display = '';
+    swapperBtn.setAttribute('aria-pressed', String(bgSwapperOn()));
+    BG_CAPTIONS.forEach((text, i) => {
+        const wrapper = document.getElementById('slot-' + i)?.closest('.slot-wrapper');
+        if (!wrapper) return;
+        const caption = document.createElement('div');
+        caption.className = 'slot-caption';
+        caption.textContent = text;
+        wrapper.insertBefore(caption, wrapper.querySelector('.slot-stats'));
+    });
+    pollAchievements();
+    setInterval(pollAchievements, 15000);
+}
+
+async function toggleSwapperMode() {
+    const turningOn = !bgSwapperOn();
+    if (!turningOn) {
+        const halves = [3, 4].filter(i => slots[i].file);
+        if (halves.length && !confirm('Turning Swapper Mode off takes the other halves in slots 3 and 4 off the portal. Continue?')) return;
+        for (const i of halves) await clearSlot(i);
+    }
+    bgSwapperMode = turningOn;
+    localStorage.setItem('bgSwapperMode', turningOn ? '1' : '0');
+    activeSlotCount = turningOn ? serverInfo.swapperSlotCount : serverInfo.slotCount;
+    for (let i = 0; i < slots.length; i++) {
+        const wrapper = document.getElementById('slot-' + i)?.closest('.slot-wrapper');
+        if (wrapper) wrapper.style.display = i < activeSlotCount ? '' : 'none';
+    }
+    document.getElementById('bg-swapper-btn').setAttribute('aria-pressed', String(turningOn));
+    updateAllSlotLockUI();
+    updateAmbient();
+    showToast('Swapper Mode ' + (turningOn ? 'on' : 'off'));
+}
+
+function showToast(text) {
+    const el = document.createElement('div');
+    el.className = 'toast';
+    el.setAttribute('role', 'status');
+    el.textContent = text;
+    document.body.appendChild(el);
+    setTimeout(() => { el.style.opacity = '0'; }, 3000);
+    setTimeout(() => el.remove(), 3400);
+}
+
+let achDone = null; // id -> done, from the last poll
+let achTimer = null;
+
+async function fetchAchievements() {
+    const r = await fetch(API_BASE + '/achievements', { cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const list = (await r.json()).achievements || [];
+    // Toast only for ones that flip during this session, not those already earned at the first poll
+    if (achDone) list.forEach(a => { if (a.done && achDone[a.id] === false) showToast('Achievement earned: ' + a.title); });
+    achDone = {};
+    list.forEach(a => { achDone[a.id] = !!a.done; });
+    return list;
+}
+
+function pollAchievements() {
+    fetchAchievements().catch(() => {});
+}
+
+function renderAchievements(list) {
+    const body = document.getElementById('ach-body');
+    const div = (cls, text) => {
+        const el = document.createElement('div');
+        el.className = cls;
+        if (text != null) el.textContent = text;
+        return el;
+    };
+    const top = body.scrollTop;
+    body.innerHTML = '';
+    const count = div('ach-count', list.filter(a => a.done).length + ' of ' + list.length + ' earned');
+    body.appendChild(count);
+    const groups = {};
+    list.forEach(a => (groups[a.group || 'Other'] = groups[a.group || 'Other'] || []).push(a));
+    Object.keys(groups).forEach(group => {
+        body.appendChild(div('ach-group', group));
+        groups[group].forEach(a => {
+            const pct = Math.max(0, Math.min(100, Number(a.pct) || 0));
+            const item = div('ach-item' + (a.done ? ' done' : ''));
+            item.appendChild(div('ach-title', a.title));
+            item.appendChild(div('ach-desc', a.description));
+            const bar = div('ach-bar');
+            bar.setAttribute('role', 'progressbar');
+            bar.setAttribute('aria-label', a.title);
+            bar.setAttribute('aria-valuemin', '0');
+            bar.setAttribute('aria-valuemax', '100');
+            bar.setAttribute('aria-valuenow', String(Math.round(pct)));
+            const fill = div('');
+            fill.style.width = pct + '%';
+            bar.appendChild(fill);
+            item.appendChild(bar);
+            if (a.done && a.when) item.appendChild(div('ach-when', 'Earned ' + a.when));
+            body.appendChild(item);
+        });
+    });
+    body.scrollTop = top;
+}
+
+async function refreshAchievements() {
+    try {
+        renderAchievements(await fetchAchievements());
+    } catch (e) {
+        const body = document.getElementById('ach-body');
+        body.innerHTML = '';
+        const msg = document.createElement('p');
+        msg.className = 'ach-error';
+        msg.textContent = 'Could not load achievements from the Battlegrounds Manager. Retrying…';
+        body.appendChild(msg);
+    }
+}
+
+function openAchievements() {
+    document.getElementById('ach-modal').classList.remove('overlay-hidden');
+    refreshAchievements();
+    if (!achTimer) achTimer = setInterval(refreshAchievements, 3000);
+}
+
+function closeAchievements() {
+    document.getElementById('ach-modal').classList.add('overlay-hidden');
+    clearInterval(achTimer);
+    achTimer = null;
 }
