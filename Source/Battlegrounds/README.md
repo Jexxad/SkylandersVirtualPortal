@@ -43,3 +43,12 @@ The same API as the other bridges on port 5678. `/info` returns `{"emulator":"Ba
 zig cc -target x86-windows-gnu -O1 -w -I. -o harness.exe test/harness.c -lws2_32
 ```
 
+
+## BlueStacks on a PC
+
+In BlueStacks the game can't be reached from the phones, so the Battlegrounds Manager on the PC is the portal, and `bluestacks/` adds VirtPort to it:
+
+1. Copy `bluestacks/virtport_server.py` into the Revival's `BattlegroundsManager/` and run `git apply bluestacks/integration.patch` in the Revival folder.
+2. Build the BlueStacks game: `py -I build.py "Skylanders Battlegrounds 1.3.3.xapk"`
+3. Start `Battlegrounds Manager.bat`. Click **Allow** when Windows asks about the firewall.
+4. Open VirtPort on the phones and tap **Battlegrounds (Mobile)**.
