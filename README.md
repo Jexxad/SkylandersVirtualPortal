@@ -19,7 +19,7 @@
    | Wii | [Dolphin_virtport_windows_x64.zip](https://github.com/Jexxad/SkylandersVirtualPortal/releases/latest/download/Dolphin_virtport_windows_x64.zip) | `Dolphin.exe` |
    | PS3 | [RPCS3_virtport_windows_x64.7z](https://github.com/Jexxad/SkylandersVirtualPortal/releases/latest/download/RPCS3_virtport_windows_x64.7z) (open with 7-Zip) | `rpcs3.exe` |
    | 3DS | [Azahar_virtport_windows_x64.zip](https://github.com/Jexxad/SkylandersVirtualPortal/releases/latest/download/Azahar_virtport_windows_x64.zip) | `azahar.exe` |
-   | Android (Battlegrounds) | No download: add [the bridge](Source/Battlegrounds/) to the [Battlegrounds revival](https://github.com/ilikeskylandersidk/Skylanders-Battlegrounds-Revival) Manager | the Manager |
+   | Android (Battlegrounds) | No download: build the [Battlegrounds revival](https://github.com/ilikeskylandersidk/Skylanders-Battlegrounds-Revival) with [this bridge](Source/Battlegrounds/) | the game |
 
    Phone: [VirtPort.apk](https://github.com/Jexxad/SkylandersVirtualPortal/releases/latest/download/VirtPort.apk)
 

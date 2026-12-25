@@ -1,0 +1,3 @@
+# a patch with binary parts and a prebuilt library must stay byte-for-byte
+Source/Battlegrounds/*.patch -text
+*.so binary

@@ -1,18 +1,23 @@
 # VirtPort for Skylanders Battlegrounds (revival)
 
-These files connect VirtPort phones to the [Battlegrounds revival](https://github.com/ilikeskylandersidk/Skylanders-Battlegrounds-Revival) over Wi-Fi.
+These files put a Wi-Fi Portal of Power inside the [Battlegrounds revival](https://github.com/ilikeskylandersidk/Skylanders-Battlegrounds-Revival) game. The tablet runs only the game: no Termux, no Battlegrounds Manager. VirtPort phones on the same Wi-Fi are the portal.
 
-The bridge runs inside the revival's **Battlegrounds Manager**, which is already the game's portal. The game APK itself is not changed, so you don't rebuild it.
+## Install (about 15 minutes)
 
-## Install (about 5 minutes)
+1. Copy `libportalbridge_arm.so` from here over `patcher/bridge/libportalbridge_arm.so` in your Revival folder.
+2. Build the game: `py -I build.py --phone "Skylanders Battlegrounds 1.3.3.xapk"`
+3. Install the APK and the OBB on the tablet, as in the Revival README ("Install the game and its data").
+4. Start the game on the tablet.
+5. Open VirtPort on each phone, on the same Wi-Fi, and tap **Battlegrounds (Mobile)**.
 
-1. In your Revival folder, copy `virtport_server.py` into `BattlegroundsManager/`.
-2. Apply the patch from the Revival folder: `git apply path/to/integration.patch`. It adds 3 lines to `BattlegroundsManager/portal_app.pyw`.
-3. Copy the updated Manager to the tablet: the same `adb push` as in the Revival README, with `virtport_server.py` added to the list.
-4. Start the Manager on the tablet with the Termux widget, as usual. Its log should say `VirtPort bridge listening on port 5678`.
-5. Open VirtPort on each phone, on the same Wi-Fi. Tap **Battlegrounds (Mobile)**.
+To build the library yourself instead of step 1: run `git apply revival.patch` in the Revival folder (made against commit `d65f13e`), then `make_patches_arm.py` (needs Zig 0.13.0 and pyelftools).
 
-On a Windows PC with BlueStacks, steps 1 and 2 are enough. Click **Allow** when Windows asks about the firewall.
+## How it works
+
+- The game's bridge (`libportalbridge.so`) first looks for a Battlegrounds Manager on port 7777, as before. If one answers, the game uses it, and BlueStacks setups work as before.
+- If no Manager answers, the bridge is the portal itself. It answers the game's portal commands and serves VirtPort on port 5678 (`virtport.c`).
+- What the game saves to a figure stays in memory on the tablet. VirtPort downloads it back to the phone, the same as with the emulators.
+- A phone that stops responding for 10 seconds has its figures taken off.
 
 ## Slots
 
@@ -22,18 +27,19 @@ On a Windows PC with BlueStacks, steps 1 and 2 are enough. Click **Allow** when 
 | Chest | The Treasure Chest (magic item) |
 | 1 · other half, 2 · other half | Swapper Mode only: the other half of the Swap Force figure in slot 1 / 2 |
 
-- **Swapper Mode** is the swap button in VirtPort's header. A top and a bottom count as one Skylander.
-- **Two phones, one Swapper:** one phone puts the top in slot 1. The other turns on Swapper Mode and puts the bottom in. It lands in "1 · other half" automatically.
-- **Achievements** is the trophy button. It shows all 31, with progress, and a pop-up when you earn one.
+- **Swapper Mode:** the swap button in VirtPort's header. A top and a bottom count as one Skylander.
+- **Two phones, one Swapper:** one phone puts the top in slot 1. The other turns on Swapper Mode and puts the bottom in; it lands in "1 · other half".
+- **Achievements:** the trophy button. It shows all 31 with progress, plus a pop-up when one is earned.
 
 ## Endpoints
 
-The same API as the other bridges on port 5678. `/info` returns `{"emulator":"Battlegrounds","portal":"skylanders-mobile","slotCount":3,"swapperSlotCount":5}`. `/achievements` returns the Manager's achievement list with `pct`, `done` and `when`.
-
-Figures from phones are kept in `BattlegroundsManager/virtport/` and saved back to the phone as the game writes to them. A phone that stops responding for 10 seconds has its figures taken off.
+The same API as the other bridges on port 5678. `/info` returns `{"emulator":"Battlegrounds","portal":"skylanders-mobile","slotCount":3,"swapperSlotCount":5}`. `/achievements` returns the 31 achievements with `pct` and `done`.
 
 ## Test
 
-`py -I test_virtport_server.py PATH\TO\Revival\BattlegroundsManager` prints `ok`.
+`test/harness.c` runs `virtport.c` on Windows with a fake game. Build it with Zig, then run `py -I test/run_test.py PATH\TO\harness.exe`; it prints `ALL OK`:
 
-The patch was made against Revival commit `d65f13e`.
+```
+zig cc -target x86-windows-gnu -O1 -w -I. -o harness.exe test/harness.c -lws2_32
+```
+
