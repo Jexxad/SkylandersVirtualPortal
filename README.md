@@ -103,7 +103,7 @@ To port to a newer Cemu:
 ## Credits
 
 - VirtPort was created by [TonyHacker03](https://github.com/TonyHacker03/SkylandersVirtualPortal). This repository adds real figures over NFC and the Dolphin, RPCS3 and Azahar bridges.
-- Dolphin and RPCS3 bridges started by vishnuduttvipin11-sys.
+- Dolphin and RPCS3 bridges started by a contributor.
 - 3DS portal emulation in Azahar by [tsapZ](https://github.com/tsapZ/azahar/tree/skylanders).
 - Skylanders Battlegrounds revival by [ilikeskylandersidk](https://github.com/ilikeskylandersidk/Skylanders-Battlegrounds-Revival).
 - Element symbols by Inklander, used with credit as their terms ask.
