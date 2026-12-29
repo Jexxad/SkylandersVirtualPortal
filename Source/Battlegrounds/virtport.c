@@ -13,8 +13,9 @@
  * portal's slots 0-4. What the game writes stays in memory; the phone fetches it
  * with /download and keeps it.
  *
- * Two threads: the game's (the portal reports, through vp_pump_*) and the HTTP
- * server's. They share the slots under vp_lock. */
+ * The game's thread (the portal reports, through vp_pump_*) and VP_WORKERS HTTP
+ * threads, each answering its own requests so one slow phone can't stall the
+ * others. They share the slots under vp_lock. */
 #include "achievements_table.h"
 
 #define VP_PORT 5678
@@ -22,6 +23,7 @@
 #define VP_FIG 1024
 #define VP_DEVICES 8
 #define VP_ID 40
+#define VP_WORKERS 6            /* requests answered at once */
 #define VP_TIMEOUT 10           /* seconds without a heartbeat before a phone's figures come off */
 
 static volatile int vp_lk;
@@ -143,12 +145,12 @@ static void vp_pump_in(void)
 
 static void vp_reset_link(void) { vp_active = 0; vp_qn = 0; }
 
-/* ---- HTTP (server thread) ---- */
-static char vp_out[16384];
-static int vp_outn;
-static void put(const char *s) { while (*s && vp_outn < (int)sizeof vp_out) vp_out[vp_outn++] = *s++; }
-static void put_n(const u8 *s, int n) { while (n-- > 0 && vp_outn < (int)sizeof vp_out) vp_out[vp_outn++] = (char)*s++; }
-static void put_u(u32 v) { char t[12]; int i = 11; t[i] = 0; do { t[--i] = (char)('0' + v % 10); v /= 10; } while (v); put(t + i); }
+/* ---- HTTP (worker threads) ---- */
+struct vp_work { char req[4096 + VP_FIG]; char out[16384]; int outn; };
+static struct vp_work vp_work[VP_WORKERS];
+static void put(struct vp_work *w, const char *s) { while (*s && w->outn < (int)sizeof w->out) w->out[w->outn++] = *s++; }
+static void put_n(struct vp_work *w, const u8 *s, int n) { while (n-- > 0 && w->outn < (int)sizeof w->out) w->out[w->outn++] = (char)*s++; }
+static void put_u(struct vp_work *w, u32 v) { char t[12]; int i = 11; t[i] = 0; do { t[--i] = (char)('0' + v % 10); v /= 10; } while (v); put(w, t + i); }
 
 static int lower(int c) { return c >= 'A' && c <= 'Z' ? c + 32 : c; }
 static int ieq(const char *a, const char *b) { while (*a && lower(*a) == lower(*b)) { a++; b++; } return !*a && !*b; }
@@ -177,7 +179,7 @@ static void respond(int c, int code, const char *ctype, const u8 *body, int n)
     do { t[--i] = (char)('0' + v % 10); v /= 10; } while (v);
     for (const char *s = t + i; *s; s++) *h++ = *s;
     *h++ = '\r'; *h++ = '\n'; *h++ = '\r'; *h++ = '\n';
-    send_all(c, head, (int)(h - head));      /* the header is its own buffer: the body may be in vp_out */
+    send_all(c, head, (int)(h - head));      /* the header is its own buffer: the body may be in w->out */
     send_all(c, (const char *)body, n);
 }
 
@@ -264,29 +266,31 @@ static void claim(int slot, const char *dev)
     beat(dev);
 }
 
-static void achievements_json(void)
+static volatile int vp_ach_lk;          /* ach_load fills one shared table */
+static void achievements_json(struct vp_work *w)
 {
+    while (__sync_lock_test_and_set(&vp_ach_lk, 1)) p_usleep(100);
     ach_load();
-    put("{\"achievements\":[");
+    put(w, "{\"achievements\":[");
     for (u32 i = 0; i < sizeof ach_defs / sizeof ach_defs[0]; i++) {
         int pct = 0, done = 0;
         for (int k = 0; k < n_ach; k++)
             if (ieq(ach[k].name, ach_defs[i].id) || ieq(ach[k].name, ach_defs[i].android_id)) {
                 pct = ach[k].pct; done = ach[k].done;
             }
-        put(i ? ",{" : "{");
-        put(ach_defs[i].json);
-        put(",\"pct\":"); put_u((u32)pct);
-        put(done ? ",\"done\":true" : ",\"done\":false");
-        put(",\"when\":null}");
+        put(w, i ? ",{" : "{");
+        put(w, ach_defs[i].json);
+        put(w, ",\"pct\":"); put_u(w, (u32)pct);
+        put(w, done ? ",\"done\":true" : ",\"done\":false");
+        put(w, ",\"when\":null}");
     }
-    put("]}");
+    put(w, "]}");
+    __sync_lock_release(&vp_ach_lk);
 }
 
-static char vp_req[4096 + VP_FIG];
-
-static void handle(int c)
+static void handle(int c, struct vp_work *w)
 {
+    char *vp_req = w->req;
     int n = 0, head = -1;
     while (head < 0) {
         if (n >= 4096) return;
@@ -343,9 +347,9 @@ static void handle(int c)
         return;
     }
     if (streq(path, "/achievements")) {
-        vp_outn = 0;
-        achievements_json();
-        respond(c, 200, "application/json", (const u8 *)vp_out, vp_outn);
+        w->outn = 0;
+        achievements_json(w);
+        respond(c, 200, "application/json", (const u8 *)w->out, w->outn);
         return;
     }
     int is_cmd = streq(path, "/") && (streq(cmd, "SUMMON") || streq(cmd, "CLEAR"));
@@ -364,25 +368,25 @@ static void handle(int c)
         return;
     }
     if (streq(path, "/slots")) {
-        vp_outn = 0;
-        put("{\"slots\":[");
+        w->outn = 0;
+        put(w, "{\"slots\":[");
         for (int i = 0; i < VP_SLOTS; i++) {
-            put(i ? ",{\"slot\":" : "{\"slot\":"); put_u((u32)i);
-            put(",\"owner\":\""); put(vp_owner[i]); put("\"}");
+            put(w, i ? ",{\"slot\":" : "{\"slot\":"); put_u(w, (u32)i);
+            put(w, ",\"owner\":\""); put(w, vp_owner[i]); put(w, "\"}");
         }
-        put("]}");
+        put(w, "]}");
         vp_unlock();
-        respond(c, 200, "application/json", (const u8 *)vp_out, vp_outn);
+        respond(c, 200, "application/json", (const u8 *)w->out, w->outn);
         return;
     }
     if (slot < 0) { vp_unlock(); text(c, 400, "Invalid slot"); return; }
     if (streq(path, "/download")) {
         const u8 *src = vp_on[slot] ? vp_fig[slot] : vp_have_up[slot] ? vp_up[slot] : 0;
         if (!src) { vp_unlock(); text(c, 404, "File not found"); return; }
-        vp_outn = 0;
-        put_n(src, VP_FIG);
+        w->outn = 0;
+        put_n(w, src, VP_FIG);
         vp_unlock();
-        respond(c, 200, "application/octet-stream", (const u8 *)vp_out, vp_outn);
+        respond(c, 200, "application/octet-stream", (const u8 *)w->out, w->outn);
         return;
     }
     if (streq(path, "/claim") && !dev[0]) { vp_unlock(); text(c, 400, "Invalid parameters"); return; }
@@ -421,6 +425,23 @@ static void handle(int c)
     text(c, 200, "CLEAR OK");
 }
 
+static int vp_listen = -1;
+
+static void *vp_worker(void *arg)
+{
+    struct vp_work *w = arg;
+    for (;;) {
+        int c = accept(vp_listen, 0, 0);
+        if (c < 0) { p_usleep(100000); continue; }
+        struct { long sec, usec; } tv = {2, 0};        /* a phone that stops mid-request frees this worker in 2 s */
+        p_setsockopt(c, 1 /*SOL_SOCKET*/, 20 /*SO_RCVTIMEO*/, &tv, sizeof tv);
+        p_setsockopt(c, 1 /*SOL_SOCKET*/, 21 /*SO_SNDTIMEO*/, &tv, sizeof tv);
+        handle(c, w);
+        p_close(c);
+    }
+    return 0;
+}
+
 static void *vp_server(void *arg)
 {
     (void)arg;
@@ -436,16 +457,9 @@ static void *vp_server(void *arg)
         p_usleep(5000000);
     }
     LOG("VirtPort Wi-Fi portal listening on port %d", VP_PORT);
-    for (;;) {
-        int c = accept(s, 0, 0);
-        if (c < 0) { p_usleep(100000); continue; }
-        /* shortcut: one request at a time with a 2 s read limit; VirtPort's requests are tiny */
-        struct { long sec, usec; } tv = {2, 0};
-        p_setsockopt(c, 1 /*SOL_SOCKET*/, 20 /*SO_RCVTIMEO*/, &tv, sizeof tv);
-        handle(c);
-        p_close(c);
-    }
-    return 0;
+    vp_listen = s;
+    for (int i = 1; i < VP_WORKERS; i++) { u32 th[4]; p_pthread_create(th, 0, vp_worker, &vp_work[i]); }
+    return vp_worker(&vp_work[0]);        /* this thread is a worker too */
 }
 
 static void vp_start(void)

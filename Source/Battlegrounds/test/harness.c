@@ -23,13 +23,19 @@ static int w_accept(int s, void *a, void *b) { return (int)accept(s, a, b); }
 static int w_recv(int s, void *b, u32 n, int f) { (void)f; return recv(s, b, n, 0); }
 static int w_send(int s, const void *b, u32 n, int f) { (void)f; return send(s, b, n, 0); }
 static int w_close(int s) { return closesocket(s); }
-static int w_setsockopt(int s, int l, int o, const void *v, u32 n) { return setsockopt(s, l, o, v, n); }
+static int w_setsockopt(int s, int l, int o, const void *v, u32 n)
+{   /* Linux numbers to Winsock: SOL_SOCKET 1, SO_REUSEADDR 2, SO_RCVTIMEO 20, SO_SNDTIMEO 21 (Winsock wants ms) */
+    if (l != 1) return setsockopt(s, l, o, v, n);
+    if (o == 2) return setsockopt(s, 0xffff, 4, v, n);
+    u32 ms = (u32)((const long *)v)[0] * 1000 + (u32)((const long *)v)[1] / 1000;
+    return setsockopt(s, 0xffff, o == 20 ? 0x1006 : 0x1005, &ms, 4);
+}
 static int w_usleep(u32 us) { Sleep(us / 1000); return 0; }
 static int *w_errno(void) { err = WSAGetLastError(); return &err; }
 struct thr { void *(*f)(void *); void *a; };
 static u32 __stdcall thr_main(void *p) { struct thr *t = p; t->f(t->a); return 0; }
 static int w_pthread_create(void *th, const void *at, void *(*f)(void *), void *a)
-{ (void)th; (void)at; static struct thr t[4]; static int n; t[n].f = f; t[n].a = a; CreateThread(0, 0, thr_main, &t[n++], 0, 0); return 0; }
+{ (void)th; (void)at; static struct thr t[16]; static int n; t[n].f = f; t[n].a = a; CreateThread(0, 0, thr_main, &t[n++], 0, 0); return 0; }
 static int w_clock_gettime(int c, void *ts) { (void)c; u32 ms = GetTickCount(); ((long *)ts)[0] = ms / 1000; ((long *)ts)[1] = (ms % 1000) * 1000000; return 0; }
 #define p_socket w_socket
 #define p_recv w_recv

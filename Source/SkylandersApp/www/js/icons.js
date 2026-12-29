@@ -20,13 +20,15 @@
         monitor: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
         save: '<path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/>',
         chevron: '<path d="M9 6l6 6-6 6"/>',
-        battlegrounds: '<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 8l6 7M15 8l-6 7"/><path d="M8 13l2 .5M16 13l-2 .5"/>',
         trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5v1a3 3 0 0 0 3 3M16 6h3v1a3 3 0 0 1-3 3"/><path d="M12 13v4M8 20h8M10 17h4"/>'
     };
+
+    const images = { battlegrounds: 'assets/logos/battlegrounds.png' };   // the game's own app icon
 
     window.Icons = {
         svg(name, size) {
             const s = size || 20;
+            if (images[name]) return '<img class="icon" src="' + images[name] + '" width="' + s + '" height="' + s + '" alt="" style="border-radius:22%">';
             return '<svg class="icon" width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" ' +
                 'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
                 (paths[name] || '') + '</svg>';
