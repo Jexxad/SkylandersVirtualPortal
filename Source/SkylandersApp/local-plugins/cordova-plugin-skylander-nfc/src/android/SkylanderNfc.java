@@ -6,6 +6,7 @@ import android.nfc.NfcAdapter;
 import android.nfc.Tag;
 import android.nfc.TagLostException;
 import android.nfc.tech.MifareClassic;
+import android.nfc.tech.NfcA;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.util.Base64;
@@ -458,16 +459,18 @@ public class SkylanderNfc extends CordovaPlugin implements NfcAdapter.ReaderCall
         }
 
         if (mfc == null) {
-            if (!hasMifareClassicSupport()
-                    && Arrays.asList(tag.getTechList()).contains("android.nfc.tech.NfcA")) {
+            // MIFARE Classic tags answer with SAK bit 0x08. If the phone saw that but won't open
+            // the tag as MIFARE Classic, the NFC chip is the problem, whatever the phone claims.
+            NfcA a = NfcA.get(tag);
+            if (a != null && (a.getSak() & 0x08) != 0) {
                 throw new ScanError("MIFARE_UNSUPPORTED",
-                        "Your phone's NFC chip can't read MIFARE Classic tags, which Skylanders figures use.",
-                        false);
+                        "Your phone found the figure but its NFC chip can't read MIFARE Classic tags, "
+                                + "which Skylanders figures use." + tagInfo(tag), false);
             }
-            throw new ScanError("NOT_A_SKYLANDER", "That tag isn't a Skylanders figure.", true);
+            throw new ScanError("NOT_A_SKYLANDER", "That tag isn't a Skylanders figure." + tagInfo(tag), true);
         }
         if (uid == null || uid.length < 4 || mfc.getSize() != MifareClassic.SIZE_1K) {
-            throw new ScanError("NOT_A_SKYLANDER", "That tag isn't a Skylanders figure.", true);
+            throw new ScanError("NOT_A_SKYLANDER", "That tag isn't a Skylanders figure." + tagInfo(tag), true);
         }
 
         byte[] dump = new byte[DUMP_SIZE];
@@ -553,6 +556,19 @@ public class SkylanderNfc extends CordovaPlugin implements NfcAdapter.ReaderCall
             if (tryKey(mfc, 1, keyA(1, block0))) return block0;
         }
         return null;
+    }
+
+    /** Tag details for error messages, so bug reports say what the phone saw. */
+    private static String tagInfo(Tag tag) {
+        StringBuilder b = new StringBuilder(" (");
+        NfcA a = NfcA.get(tag);
+        if (a != null) {
+            byte[] q = a.getAtqa();
+            b.append(String.format("SAK %02X, ATQA %02X%02X, ", a.getSak() & 0xff,
+                    q.length > 1 ? q[1] : 0, q.length > 0 ? q[0] : 0));
+        }
+        for (String t : tag.getTechList()) b.append(t.substring(t.lastIndexOf('.') + 1)).append(' ');
+        return b.toString().trim() + ")";
     }
 
     /** One authentication attempt; reconnects after a failure so the next one can run. */
