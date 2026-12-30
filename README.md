@@ -2,7 +2,7 @@
 
 # VirtPort
 
-VirtPort turns an Android phone into the Skylanders Portal of Power for a game running on an emulator, or on an Android tablet. Tap a Skylander in the app and it lands in the game over Wi-Fi.
+VirtPort turns an Android phone into the Skylanders Portal of Power for a game running on an emulator, or on an Android tablet. Drag a Skylander onto the portal in the app and it lands in the game over Wi-Fi.
 
 You don't need a real portal or any figures, because the app comes with the whole collection. Progress like XP, gold and upgrades is saved back into each figure, the same as a real toy. If you do have real figures, hold one against the back of the phone and it shows up in the game. You can also send a levelled-up character to a friend as a QR code.
 
@@ -21,7 +21,7 @@ You don't need a real portal or any figures, because the app comes with the whol
 2. On the PC, extract the emulator, run it and start a Skylanders game. If Windows asks about network access, click Allow.
 3. Install `VirtPort.apk` on the phone. Android may ask you to allow installs from unknown sources.
 4. Put the phone and the PC (or tablet) on the same Wi-Fi.
-5. Open the app and tap your PC when it appears, then tap a Skylander to place it.
+5. Open the app and tap your PC when it appears, then hold a Skylander and drag it onto the portal.
 
 Games aren't included, so use copies you own.
 
