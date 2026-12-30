@@ -3,11 +3,11 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-    <meta name="theme-color" content="#0b0c0f">
+    <meta name="theme-color" content="#141415">
     <title>VirtPort</title>
-    <link rel="stylesheet" href="css/app.css?v=17">
+    <link rel="stylesheet" href="css/app.css?v=18">
 </head>
-<body>
+<body class="has-portal">
     <div id="loading-overlay">
         <div class="spinner"></div>
         <div id="loading-text">Loading collection…</div>
@@ -16,12 +16,21 @@
     <div id="reset-overlay" class="overlay-hidden">
         <div class="reset-card">
             <h2 id="reset-title">Reset to level 1?</h2>
-            <p>Press and hold for 10 seconds to confirm. All progress on this character will be lost.</p>
+            <p>Hold the button for 10 seconds. This figure's progress will be lost.</p>
             <button id="reset-hold-btn" class="action-btn hold-btn">
                 <span style="position: relative; z-index: 2;">Hold to reset</span>
                 <div id="reset-progress"></div>
             </button>
             <button id="reset-cancel-btn" class="action-btn ghost">Cancel</button>
+        </div>
+    </div>
+
+    <div id="card-menu" class="overlay-hidden" role="dialog" aria-labelledby="card-menu-title">
+        <div class="reset-card">
+            <h2 id="card-menu-title"></h2>
+            <button id="card-menu-copy" class="action-btn">Make a copy</button>
+            <button id="card-menu-remove" class="action-btn danger"></button>
+            <button class="action-btn ghost" onclick="closeCardMenu()">Cancel</button>
         </div>
     </div>
 
@@ -35,7 +44,7 @@
 
     <div id="app">
         <div id="nav-header">
-            <button id="back-btn" style="display:none;" aria-label="Back" onclick="goBack()"><i data-icon="back" data-size="22"></i></button>
+            <button id="back-btn" style="display:none;" aria-label="Back" onclick="goBack()"><i data-icon="back" data-size="20"></i></button>
             <div id="breadcrumb-container" onclick="goBack()">
                 <span id="breadcrumb">Library</span>
                 <span id="bg-badge" style="display:none;"><i data-icon="battlegrounds" data-size="14"></i>Battlegrounds</span>
@@ -70,12 +79,12 @@
     </div>
 
     <script src="cordova.js"></script>
-    <script src="js/icons.js?v=4"></script>
+    <script src="js/icons.js?v=5"></script>
     <script src="js/crypto-js.js"></script>
     <script src="js/decoder.js?v=4"></script>
     <script src="js/storage.js?v=5"></script>
     <script src="js/nfc-import.js?v=4"></script>
     <script src="js/nfc-portal.js?v=4"></script>
-    <script src="js/app.js?v=19"></script>
+    <script src="js/app.js?v=20"></script>
 </body>
 </html>

@@ -189,19 +189,19 @@ function createShareCard(item) {
     const imgContainer = document.createElement('div');
     imgContainer.className = 'circle-img-container';
     
-    let ringColor = '#FFD700'; // Default gold
+    let ringColor = '#85858b'; // No element
     const pathLower = item.path.map(p => p.toLowerCase());
-    if (pathLower.includes('fire')) ringColor = '#FF4500';
-    else if (pathLower.includes('water')) ringColor = '#1E90FF';
-    else if (pathLower.includes('earth')) ringColor = '#8B4513';
-    else if (pathLower.includes('life')) ringColor = '#32CD32';
-    else if (pathLower.includes('air')) ringColor = '#87CEFA';
-    else if (pathLower.includes('tech')) ringColor = '#D2691E';
-    else if (pathLower.includes('magic')) ringColor = '#9932CC';
-    else if (pathLower.includes('undead')) ringColor = '#483D8B';
-    else if (pathLower.includes('light')) ringColor = '#FFFFE0';
-    else if (pathLower.includes('dark')) ringColor = '#2F4F4F';
-    else if (pathLower.includes('kaos')) ringColor = '#000000';
+    if (pathLower.includes('fire')) ringColor = '#f0633a';
+    else if (pathLower.includes('water')) ringColor = '#4a86f0';
+    else if (pathLower.includes('earth')) ringColor = '#d98a3d';
+    else if (pathLower.includes('life')) ringColor = '#5fc46a';
+    else if (pathLower.includes('air')) ringColor = '#7fd3ea';
+    else if (pathLower.includes('tech')) ringColor = '#e8bd3a';
+    else if (pathLower.includes('magic')) ringColor = '#b56be6';
+    else if (pathLower.includes('undead')) ringColor = '#a9b1d6';
+    else if (pathLower.includes('light')) ringColor = '#f2e9a0';
+    else if (pathLower.includes('dark')) ringColor = '#7d5bd0';
+    else if (pathLower.includes('kaos')) ringColor = '#e0559a';
 
     imgContainer.style.setProperty('--ring-color', ringColor);
     
@@ -301,7 +301,7 @@ async function generateQR(item) {
         
     } catch(err) {
         console.error("Error generating QR", err);
-        alert("Error generating QR Code");
+        alert('Could not make the QR code. Try again.');
     }
 }
 

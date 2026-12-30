@@ -24,11 +24,11 @@ let slots = Array.from({length: 8}, () => ({ file: null, name: '', top: null, sy
 // slotOwners[slotIndex] = deviceId string ('' = free)
 let slotOwners = Array(8).fill('');
 
-// Ambient light: the portal and screen glow in the elements of the figures on it.
+// The seams in the portal's stone light up in the elements of the figures on it.
 const ELEMENT_COLORS = {
-    Air: '#5ee7ff', Earth: '#ff9b2f', Fire: '#ff3d00', Life: '#39ff5a',
-    Magic: '#d23dff', Tech: '#ffd400', Undead: '#b8c4ff', Water: '#1f6bff',
-    Light: '#fffb7a', Dark: '#8a2cff', Kaos: '#ff1f8f'
+    Air: '#7fd3ea', Earth: '#d98a3d', Fire: '#f0633a', Life: '#5fc46a',
+    Magic: '#b56be6', Tech: '#e8bd3a', Undead: '#a9b1d6', Water: '#4a86f0',
+    Light: '#f2e9a0', Dark: '#7d5bd0', Kaos: '#e0559a'
 };
 
 // The element is a folder in the library path, e.g. "Giants/Skylanders/Fire/Eruptor.dump".
@@ -60,7 +60,7 @@ function magicMoment(file, name, slotIndex) {
     const el = document.createElement('div');
     el.className = 'moment';
     el.style.setProperty('--c', look.color);
-    el.innerHTML = `<div class="moment-glow"></div>
+    el.innerHTML = `
         <div class="moment-ring"></div><div class="moment-ring"></div><div class="moment-ring"></div>
         <img class="moment-symbol" src="assets/elements/${look.symbol}.png" alt="">
         <div class="moment-name"></div>`;
@@ -69,7 +69,6 @@ function magicMoment(file, name, slotIndex) {
     document.getElementById('loading-overlay').classList.remove('show');
 
     const symbol = el.querySelector('.moment-symbol');
-    const glow = el.querySelector('.moment-glow');
     const label = el.querySelector('.moment-name');
     const total = 2100;
 
@@ -83,12 +82,6 @@ function magicMoment(file, name, slotIndex) {
         { transform: 'scale(1)', opacity: 1, offset: 0.34 },
         { transform: 'scale(1)', opacity: 1, offset: 0.74 },
         { transform: 'scale(1.35)', opacity: 0 }
-    ], { duration: total, easing: ease, fill: 'forwards' });
-    glow.animate([
-        { transform: 'scale(0.3)', opacity: 0 },
-        { transform: 'scale(1)', opacity: 0.9, offset: 0.3 },
-        { transform: 'scale(1.1)', opacity: 0.7, offset: 0.74 },
-        { transform: 'scale(1.4)', opacity: 0 }
     ], { duration: total, easing: ease, fill: 'forwards' });
     el.querySelectorAll('.moment-ring').forEach((ring, i) => {
         ring.animate([
@@ -106,8 +99,6 @@ function magicMoment(file, name, slotIndex) {
 }
 
 function updateAmbient() {
-    const filled = slots.filter((s) => s.file);
-    const colors = [...new Set(filled.map((s) => elementColor(s.file)).filter(Boolean))];
     slots.forEach((s, i) => {
         const el = document.getElementById('slot-' + i);
         if (!el) return;
@@ -126,12 +117,7 @@ function updateAmbient() {
             if (element) badge.src = 'assets/elements/' + element + '.png';
         }
     });
-    const root = document.body;
-    if (!filled.length) return root.classList.remove('glow-on');
-    if (!colors.length) return; // only magic items etc.: keep the last colour
-    if (colors.length === 1) colors.push(colors[0]);
-    root.style.setProperty('--glow', 'linear-gradient(90deg, ' + colors.join(', ') + ')');
-    root.classList.add('glow-on');
+    lightSeams();
 }
 
 const VILLAIN_MAP = {
@@ -202,6 +188,7 @@ async function init() {
         clearTimeout(infoTimeout);
     }
 
+    drawPortal();
     layoutPortal();
     updateAmbient();
 
@@ -210,7 +197,7 @@ async function init() {
     if (window.StorageManager) {
         await StorageManager.init();
     } else {
-        alert("StorageManager not loaded!");
+        alert('Could not open your figures. Close the app and open it again.');
     }
 
     allFiles = StorageManager.fileList;
@@ -263,7 +250,7 @@ async function init() {
         const overlay = document.getElementById('loading-overlay');
         const txt = document.getElementById('loading-text');
         if (overlay && txt) {
-            txt.textContent = 'Portal disconnected. Searching...';
+            txt.textContent = 'Lost the emulator. Searching…';
             overlay.classList.add('show');
         }
         setTimeout(() => { window.location.href = 'index.html'; }, 2000);
@@ -350,6 +337,10 @@ function onBackKeyDown(e) {
     if (window.NfcImport && NfcImport.isOpen()) {
         e.preventDefault(); // the NFC overlay handles its own back press
         return;
+    }
+    if (!document.getElementById('card-menu').classList.contains('overlay-hidden')) {
+        e.preventDefault();
+        return closeCardMenu();
     }
     if (currentNavPath.length > 0) {
         e.preventDefault();
@@ -523,22 +514,9 @@ function createCard(item) {
     const imgContainer = document.createElement('div');
     imgContainer.className = 'circle-img-container';
     
-    let ringColor = '#FFD700'; // Default gold
-    const pathLower = item.path.map(p => p.toLowerCase());
-    if (pathLower.includes('fire')) ringColor = '#FF4500';
-    else if (pathLower.includes('water')) ringColor = '#1E90FF';
-    else if (pathLower.includes('earth')) ringColor = '#8B4513';
-    else if (pathLower.includes('life')) ringColor = '#32CD32';
-    else if (pathLower.includes('air')) ringColor = '#87CEFA';
-    else if (pathLower.includes('tech')) ringColor = '#D2691E';
-    else if (pathLower.includes('magic')) ringColor = '#9932CC';
-    else if (pathLower.includes('undead')) ringColor = '#483D8B';
-    else if (pathLower.includes('light')) ringColor = '#FFFFE0';
-    else if (pathLower.includes('dark')) ringColor = '#2F4F4F';
-    else if (pathLower.includes('kaos')) ringColor = '#000000';
+    const color = elementColor(item.file);
+    if (color) imgContainer.style.setProperty('--ring-color', color);
 
-    imgContainer.style.setProperty('--ring-color', ringColor);
-    
     const img = document.createElement('img');
     let imgPath = [...item.path, item.originalName + '.png'].map(encodeURIComponent).join('/');
     img.src = 'assets/SkylandersImages/' + imgPath;
@@ -565,57 +543,19 @@ function createCard(item) {
     // Format name: Add spaces before uppercase letters and remove numbers
     setScrollingName(nameEl, item.name.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/\s*\d+$/, ''));
 
-    const actionsDiv = document.createElement('div');
-    actionsDiv.className = 'card-actions';
-
-    const isClone = item.name !== item.originalName;
-    const virginPath = [...item.path, item.originalName + '.dump'].join('/');
-
-    const cloneBtn = document.createElement('button');
-    cloneBtn.className = 'clone-btn action-pop';
-    cloneBtn.innerHTML = Icons.svg('plus', 14);
-    cloneBtn.setAttribute('aria-label', 'Make a copy');
-    cloneBtn.onclick = async (e) => {
-        e.stopPropagation();
-        let suffix = prompt("Variant Name (e.g. PVP):", "Clone");
-        if (suffix) {
-            let copyData = confirm("Do you want to copy the current progress?\n\nOK = Copy Progress\nCancel = Empty Level 1 Clone");
-            await StorageManager.cloneFile(virginPath, suffix, copyData ? item.file : null);
-            allFiles = StorageManager.fileList;
-            renderGrid();
-        }
-    };
-
-    if (isClone) {
-        const deleteBtn = document.createElement('button');
-        deleteBtn.className = 'reset-btn action-pop danger';
-        deleteBtn.innerHTML = Icons.svg('trash', 14);
-        deleteBtn.setAttribute('aria-label', 'Delete copy');
-        deleteBtn.onclick = (e) => {
-            e.stopPropagation();
-            showResetOverlay(item.file, item.name, 'delete');
-        };
-        actionsDiv.appendChild(cloneBtn);
-        actionsDiv.appendChild(deleteBtn);
-    } else {
-        const resetBtn = document.createElement('button');
-        resetBtn.className = 'reset-btn action-pop';
-        resetBtn.innerHTML = Icons.svg('reset', 14);
-        resetBtn.setAttribute('aria-label', 'Reset progress');
-        resetBtn.onclick = (e) => {
-            e.stopPropagation();
-            showResetOverlay(item.file, item.name, 'reset');
-        };
-        actionsDiv.appendChild(cloneBtn);
-        actionsDiv.appendChild(resetBtn);
-    }
-
     // Tap version of dragging this card onto the portal
     const placeBtn = document.createElement('button');
-    placeBtn.className = 'place-btn';
-    placeBtn.innerHTML = Icons.svg('place', 16);
+    placeBtn.className = 'card-btn place-btn';
+    placeBtn.innerHTML = Icons.svg('place', 18);
     placeBtn.setAttribute('aria-label', 'Place ' + item.name + ' on portal');
     card.appendChild(placeBtn);
+
+    const moreBtn = document.createElement('button');
+    moreBtn.className = 'card-btn more-btn';
+    moreBtn.innerHTML = Icons.svg('more', 18);
+    moreBtn.setAttribute('aria-label', 'More for ' + item.name);
+    moreBtn.onclick = () => openCardMenu(item);
+    card.appendChild(moreBtn);
 
     if (isSF) {
         const part = document.createElement('div');
@@ -624,7 +564,6 @@ function createCard(item) {
         card.appendChild(part);
     }
 
-    card.appendChild(actionsDiv);
     card.appendChild(imgContainer);
     card.appendChild(nameEl);
 
@@ -634,8 +573,6 @@ function createCard(item) {
     if (isStatable) {
         const statsDiv = document.createElement('div');
         statsDiv.className = 'slot-stats';
-        statsDiv.style.flexDirection = 'row';
-        statsDiv.style.marginTop = '10px';
         statsDiv.dataset.file = item.file; // Added so it can be updated on sync
         card.appendChild(statsDiv);
 
@@ -679,6 +616,30 @@ function createCard(item) {
     card.item = { file: item.file, name: item.name };
     markArmed(card);
     return card;
+}
+
+/* Copy, reset and delete live in a sheet behind each card's More button */
+function openCardMenu(item) {
+    const isCopy = item.name !== item.originalName;
+    const remove = document.getElementById('card-menu-remove');
+    document.getElementById('card-menu-title').textContent = item.name;
+    remove.textContent = isCopy ? 'Delete this copy' : 'Reset to level 1';
+    remove.onclick = () => { closeCardMenu(); showResetOverlay(item.file, item.name, isCopy ? 'delete' : 'reset'); };
+    document.getElementById('card-menu-copy').onclick = () => { closeCardMenu(); copyFigure(item); };
+    document.getElementById('card-menu').classList.remove('overlay-hidden');
+}
+
+function closeCardMenu() {
+    document.getElementById('card-menu').classList.add('overlay-hidden');
+}
+
+async function copyFigure(item) {
+    const suffix = prompt('Name for the copy', 'Copy');
+    if (!suffix) return;
+    const keepProgress = confirm("Keep this figure's progress?\n\nOK: the copy has the same level and gold\nCancel: the copy starts at level 1");
+    await StorageManager.cloneFile([...item.path, item.originalName + '.dump'].join('/'), suffix, keepProgress ? item.file : null);
+    allFiles = StorageManager.fileList;
+    renderGrid();
 }
 
 const slotOf = (file) => slots.findIndex((s) => s.file === file);
@@ -770,12 +731,12 @@ document.addEventListener('resume', () => {
 /** preferSlot: the spot the figure was dropped on; used when it is free. */
 async function summon(file, name, imgSrc, preferSlot = -1) {
     if (slots.slice(0, activeSlotCount).some(slot => slot.file === file)) {
-        alert("This Skylander is already on the portal! Make a copy of it with + if you want to place two of the same.");
+        alert('This figure is already on the portal. To place two of the same, make a copy first: open More on its card.');
         return;
     }
 
     const overlay = document.getElementById('loading-overlay');
-    document.getElementById('loading-text').textContent = 'Summoning...';
+    document.getElementById('loading-text').textContent = 'Placing…';
     overlay.classList.add('show');
 
     try {
@@ -795,7 +756,7 @@ async function summon(file, name, imgSrc, preferSlot = -1) {
         }
         
         if (targetSlot === -1) {
-            alert("No empty slots on the portal! Please remove a Skylander before adding another.");
+            alert('The portal is full. Take a figure off first.');
             overlay.classList.remove('show');
             return;
         }
@@ -842,7 +803,7 @@ async function summon(file, name, imgSrc, preferSlot = -1) {
                 }
             }
             if (fallbackSlot === -1) {
-                alert('All available slots are occupied by other players!');
+                alert('The other players are using every free spot.');
                 overlay.classList.remove('show');
                 return;
             }
@@ -850,7 +811,7 @@ async function summon(file, name, imgSrc, preferSlot = -1) {
             claimRes = await fetch(API_BASE + '/claim?slot=' + targetSlot + '&deviceId=' + encodeURIComponent(deviceId));
         }
         if (!claimRes.ok) {
-            alert('Could not claim slot ' + targetSlot);
+            alert('Could not reserve a spot on the portal. Try again.');
             overlay.classList.remove('show');
             return;
         }
@@ -874,7 +835,7 @@ async function summon(file, name, imgSrc, preferSlot = -1) {
                 }
             }
             if (fallbackSlot === -1) {
-                alert('All available slots are occupied by other players!');
+                alert('The other players are using every free spot.');
                 overlay.classList.remove('show');
                 return;
             }
@@ -885,12 +846,12 @@ async function summon(file, name, imgSrc, preferSlot = -1) {
                 headers: { 'Content-Type': 'text/plain' }
             });
             if (!retryRes.ok) {
-                alert('Failed to send ' + name);
+                alert('Could not send ' + name + ' to the emulator. Try again.');
                 overlay.classList.remove('show');
                 return;
             }
         } else if (!res.ok) {
-            alert('Failed to send ' + name);
+            alert('Could not send ' + name + ' to the emulator. Try again.');
             overlay.classList.remove('show');
             return;
         }
@@ -1017,10 +978,10 @@ async function summon(file, name, imgSrc, preferSlot = -1) {
                 }
             }, 5000);
         } else {
-            alert('Failed to send ' + name);
+            alert('Could not send ' + name + ' to the emulator. Try again.');
         }
     } catch (err) {
-        alert('Connection error to the emulator');
+        alert('Lost the connection to the emulator. Check that the game is still running.');
     } finally {
         setTimeout(() => overlay.classList.remove('show'), 500);
     }
@@ -1034,7 +995,7 @@ async function clearSlot(slotIndex) {
     const slot = slots[slotIndex];
     if (slot.file) {
         document.getElementById('loading-overlay').classList.add('show');
-        document.getElementById('loading-text').textContent = 'Removing...';
+        document.getElementById('loading-text').textContent = 'Removing…';
         
         if (slot.syncInterval) {
             clearInterval(slot.syncInterval);
@@ -1064,7 +1025,7 @@ async function clearSlot(slotIndex) {
 
 async function disconnect() {
     document.getElementById('loading-overlay').classList.add('show');
-    document.getElementById('loading-text').textContent = 'Saving...';
+    document.getElementById('loading-text').textContent = 'Saving…';
 
     for (let i = 0; i < activeSlotCount; i++) {
         if (slots[i].syncInterval) clearInterval(slots[i].syncInterval);
@@ -1084,11 +1045,11 @@ function layoutPortal() {
     const row = (count, step, y) => Array.from({ length: count }, (_, i) => [50 + (i - (count - 1) / 2) * step, y]);
     const n = activeSlotCount;
     let spots;
-    if (bgSwapperOn()) spots = [[31, 74], [69, 74], [50, 24], [12, 74], [88, 74]];
-    else if (isBattlegrounds() && n === 3) spots = [[22, 62], [78, 62], [50, 40]];
-    else if (n === 1) spots = [[50, 38]];
-    else if (n <= 4) spots = row(n, 23, 62);
-    else spots = [...row(Math.floor(n / 2), 21, 20), ...row(Math.ceil(n / 2), 23, 110)];
+    if (bgSwapperOn()) spots = [[31, 68], [69, 68], [50, 20], [12, 68], [88, 68]];
+    else if (isBattlegrounds() && n === 3) spots = [[22, 60], [78, 60], [50, 60]];
+    else if (n === 1) spots = [[50, 40]];
+    else if (n <= 4) spots = row(n, 21, 64);
+    else spots = [...row(Math.floor(n / 2), 20, 16), ...row(Math.ceil(n / 2), 18, 104)];
     const container = document.getElementById('slots-container');
     container.classList.toggle('single-slot', n === 1);
     container.classList.toggle('swapper', bgSwapperOn());
@@ -1098,6 +1059,46 @@ function layoutPortal() {
         if (!spots[i]) return;
         wrapper.style.left = spots[i][0] + '%';
         wrapper.style.top = spots[i][1] + 'px';
+    });
+}
+
+/* The portal: a ring of stone blocks around a carved floor, seen from slightly above.
+   Drawn in a 520 x 240 box; on a phone its left and right ends run off the screen. */
+const PORTAL = { cx: 260, outer: [256, 104, 110], inner: [226, 88, 106], wall: 24, blocks: 26 };
+
+function drawPortal() {
+    const { cx, outer, inner, wall, blocks } = PORTAL;
+    const at = ([rx, ry, cy], a, dy = 0) => [cx + rx * Math.cos(a), cy + ry * Math.sin(a) + dy].map((v) => v.toFixed(1)).join(' ');
+    const arc = ([rx, ry], sweep) => `A ${rx} ${ry} 0 0 ${sweep} `;
+    const jitter = (i) => Math.sin(i * 12.9898) * 0.3; // hand-cut: no two blocks the same width, same every time
+    const angle = (i) => ((i % blocks + jitter(i % blocks)) / blocks + (i === blocks ? 1 : 0)) * 2 * Math.PI;
+    let walls = '', tops = '', seams = '';
+    for (let i = 0; i < blocks; i++) {
+        const a = angle(i), b = angle(i + 1);
+        const tone = 1 + (i * 7) % 4;
+        tops += `<path class="stone-${tone}" d="M ${at(outer, a)} ${arc(outer, 1)}${at(outer, b)} L ${at(inner, b)} ${arc(inner, 0)}${at(inner, a)} Z"/>`;
+        const front = Math.sin((a + b) / 2) > 0;
+        if (front) walls += `<path class="wall-${tone}" d="M ${at(outer, a)} ${arc(outer, 1)}${at(outer, b)} L ${at(outer, b, wall)} ${arc(outer, 0)}${at(outer, a, wall)} Z"/>`;
+        const x = cx + outer[0] * Math.cos(a), y = outer[2] + outer[1] * Math.sin(a);
+        seams += `<path class="seam" data-x="${x.toFixed(0)}" data-y="${y.toFixed(0)}" d="M ${at(inner, a)} L ${at(outer, a)}${Math.sin(a) > 0.05 ? ' L ' + at(outer, a, wall) : ''}"/>`;
+        const mid = (a + b) / 2;
+        seams += `<path class="seam groove" data-x="${(cx + inner[0] * Math.cos(mid)).toFixed(0)}" data-y="${(inner[2] + inner[1] * Math.sin(mid)).toFixed(0)}" d="M ${at(inner, a)} ${arc(inner, 1)}${at(inner, b)}"/>`;
+    }
+    const ring = (k) => `<ellipse class="carving" cx="${cx}" cy="${inner[2]}" rx="${inner[0] * k}" ry="${inner[1] * k}"/>`;
+    document.getElementById('portal-base').innerHTML = `<svg viewBox="0 0 520 240" preserveAspectRatio="none" aria-hidden="true">
+        ${walls}<ellipse class="floor" cx="${cx}" cy="${inner[2]}" rx="${inner[0]}" ry="${inner[1]}"/>${ring(0.92)}${ring(0.5)}${tops}${seams}</svg>`;
+}
+
+/** Each seam takes the element color of the figure nearest to it. */
+function lightSeams() {
+    const lights = slots.flatMap((s, i) => {
+        const color = i < activeSlotCount && s.file && elementColor(s.file);
+        const spot = document.getElementById('slot-' + i).closest('.slot-wrapper').style;
+        return color ? [{ color, x: 60 + parseFloat(spot.left) * 4, y: parseFloat(spot.top) + 24 }] : [];
+    });
+    document.querySelectorAll('#portal-base .seam').forEach((seam) => {
+        const away = (l) => Math.hypot(l.x - seam.dataset.x, l.y - seam.dataset.y);
+        seam.style.stroke = lights.length ? lights.reduce((a, b) => (away(b) < away(a) ? b : a)).color : '';
     });
 }
 
@@ -1338,10 +1339,10 @@ async function executeSafeReset(itemFile) {
             }
         }
         await StorageManager.resetFile(itemFile);
-        alert("Reset Completed!");
+        showToast('Reset to level 1');
         renderGrid();
     } catch (err) {
-        alert("Cannot find virgin file.");
+        alert('Could not reset this figure. Its original data is missing.');
     }
 }
 
@@ -1390,7 +1391,7 @@ function startResetHold(e) {
         document.getElementById('loading-overlay').classList.add('show');
         
         if (action === 'delete') {
-            document.getElementById('loading-text').textContent = 'Deleting...';
+            document.getElementById('loading-text').textContent = 'Deleting…';
             for (let i = 0; i < activeSlotCount; i++) {
                 if (slots[i] && slots[i].file === target) {
                     await clearSlot(i);
@@ -1399,9 +1400,9 @@ function startResetHold(e) {
             await StorageManager.deleteClone(target);
             allFiles = StorageManager.fileList;
             renderGrid();
-            alert("Delete Completed!");
+            showToast('Copy deleted');
         } else {
-            document.getElementById('loading-text').textContent = 'Resetting...';
+            document.getElementById('loading-text').textContent = 'Resetting…';
             await executeSafeReset(target);
         }
         
@@ -1440,7 +1441,7 @@ function bgPartnerSlot(file) {
 
 const BG_PARTNER = { 0: 3, 1: 4, 3: 0, 4: 1 };
 
-const BG_CAPTIONS = ['1', '2', 'Chest', '1 · other half', '2 · other half'];
+const BG_CAPTIONS = ['1', '2', 'Chest', 'Half of 1', 'Half of 2'];
 
 function setupBattlegrounds() {
     document.body.classList.add('battlegrounds');
@@ -1466,7 +1467,7 @@ async function toggleSwapperMode() {
     const turningOn = !bgSwapperOn();
     if (!turningOn) {
         const halves = [3, 4].filter(i => slots[i].file);
-        if (halves.length && !confirm('Turning Swapper Mode off takes the other halves in slots 3 and 4 off the portal. Continue?')) return;
+        if (halves.length && !confirm('Turning Swapper Mode off also takes the other halves off the portal. Continue?')) return;
         for (const i of halves) await clearSlot(i);
     }
     bgSwapperMode = turningOn;
