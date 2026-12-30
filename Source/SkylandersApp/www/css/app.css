@@ -315,18 +315,31 @@ body.battlegrounds #search-bar { width: 92px; }
 }
 .action-pop:active { background: var(--surface-3); color: var(--text); }
 .action-pop.danger { color: #ff8a8d; }
-.swap-btn {
+.place-btn {
     position: absolute;
-    top: 62px;
-    right: 14px;
+    top: 46px;
+    right: 6px;
     z-index: 2;
-    color: var(--accent);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid var(--border-strong);
+    background: var(--surface-3);
+    color: var(--text);
 }
+.place-btn:active { background: var(--accent); color: var(--bg); }
+.place-btn:focus-visible, .slot:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sky-card.armed { border-color: var(--accent); background: var(--accent-soft); }
 
 .part-badge {
     position: absolute;
     left: 50%;
     top: 80px;
+    z-index: 1;
     transform: translateX(-50%);
     padding: 1px 8px;
     border-radius: 6px;
@@ -368,32 +381,54 @@ body.battlegrounds #search-bar { width: 92px; }
     border-top: 1px solid var(--border);
     padding-bottom: var(--safe-bottom);
 }
-#portal-base { display: none; }
-
 #slots-container {
-    display: flex;
-    align-items: flex-start;
-    gap: 16px;
-    padding: 16px 16px 12px;
-    overflow-x: auto;
+    position: relative;
     width: 100%;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
+    max-width: 520px;
+    height: 216px;
+    margin: 0 auto;
 }
-#slots-container::-webkit-scrollbar { display: none; }
-#slots-container.single-slot { justify-content: center; }
+/* The portal seen from slightly above: a stone rim with a lit surface inside it */
+#portal-base {
+    position: absolute;
+    inset: 6px 4px 16px;
+    border-radius: 34% / 50%;
+    background:
+        repeating-conic-gradient(from 4deg, rgba(0, 0, 0, 0.32) 0 0.6deg, transparent 0.6deg 20deg),
+        linear-gradient(#5d5d63, #3b3b40);
+    box-shadow: 0 10px 0 #232326, 0 11px 0 1px rgba(0, 0, 0, 0.4);
+}
+#portal-base::before,
+#portal-base::after {
+    content: '';
+    position: absolute;
+    inset: 9px;
+    border-radius: inherit;
+    background: radial-gradient(ellipse at 50% 45%, #29435f, #17202b 72%);
+    box-shadow: inset 0 4px 10px rgba(0, 0, 0, 0.6);
+}
+/* On top of it, the light of the figures' elements */
+#portal-base::after {
+    background: var(--glow, none);
+    opacity: 0;
+    transition: opacity 0.4s var(--ease);
+}
+body.glow-on #portal-base::after { opacity: 0.3; }
+#portal-container.drop-target #portal-base { outline: 2px solid var(--accent); outline-offset: -2px; }
 
 .slot-wrapper {
-    position: relative;
-    flex: 0 0 56px;
+    position: absolute;
+    width: 64px;
+    transform: translateX(-50%);
+    touch-action: none; /* figures on the portal are dragged, never scrolled */
     display: flex;
     flex-direction: column;
     align-items: center;
 }
 .slot {
     position: relative;
-    width: 56px;
-    height: 56px;
+    width: 52px;
+    height: 52px;
     border-radius: 50%;
     border: 1.5px dashed var(--border-strong);
     background: var(--surface-2);
@@ -407,6 +442,56 @@ body.battlegrounds #search-bar { width: 92px; }
     box-shadow: 0 0 0 4px var(--accent-soft);
 }
 .slot.active[style*="--slot-glow:"] { box-shadow: none; }
+
+#slots-container.single-slot .slot-wrapper { width: 104px; }
+#slots-container.single-slot .slot { width: 96px; height: 96px; }
+/* Swapper Mode: the bar joins a spot to the spot of its other half */
+#slots-container.swapper::before,
+#slots-container.swapper::after {
+    content: '';
+    position: absolute;
+    z-index: 1;
+    top: 97px;
+    left: 12%;
+    width: 19%;
+    height: 6px;
+    background: var(--border-strong);
+}
+#slots-container.swapper::after { left: 69%; }
+.slot-wrapper { z-index: 2; }
+
+/* ---------- Drag and drop ---------- */
+
+.drag-ghost {
+    position: fixed;
+    top: -44px;
+    left: -44px;
+    z-index: 9000;
+    width: 88px;
+    text-align: center;
+    pointer-events: none;
+}
+.drag-ghost img {
+    display: block;
+    width: 88px;
+    height: 88px;
+    border-radius: 50%;
+    object-fit: cover;
+    background: var(--surface-2);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55);
+}
+.drag-ghost span:not(:empty) {
+    display: inline-block;
+    margin-top: 6px;
+    padding: 2px 8px;
+    border-radius: 8px;
+    background: var(--text);
+    color: var(--bg);
+    font-size: 12px;
+    font-weight: 500;
+}
+.drag-source { opacity: 0.35; }
+.slot.drop-target, .sky-card.drop-target { border: 2px solid var(--accent); background: var(--accent-soft); }
 
 /* Element symbol on each figure on the portal */
 .slot-element {
@@ -458,17 +543,6 @@ body.battlegrounds #search-bar { width: 92px; }
     font-weight: 500;
     color: var(--text);
 }
-.slot-ripple {
-    position: fixed;
-    width: 60px;
-    height: 60px;
-    border-radius: 50%;
-    border: 1px solid var(--c);
-    pointer-events: none;
-    z-index: 5;
-    opacity: 0;
-}
-
 /* ---------- Portal light ---------- */
 /* The portal and the screen above it take the colours of the elements on it. */
 
@@ -512,8 +586,10 @@ body.glow-on #portal-container::before { opacity: 1; }
     flex-direction: column;
     align-items: center;
     gap: 1px;
-    margin-top: 8px;
+    margin-top: 4px;
     font-size: 10px;
+    text-shadow: 0 1px 2px #000;
+    color: var(--text);
 }
 
 .clear-btn {
@@ -640,8 +716,8 @@ body.glow-on #portal-container::before { opacity: 1; }
     transition: width 0.1s linear;
 }
 
-/* Swap Force top picker */
-#sf-modal, #qr-modal, #ach-modal {
+/* Full-screen pages */
+#qr-modal, #ach-modal {
     position: fixed;
     inset: 0;
     display: flex;
@@ -650,7 +726,7 @@ body.glow-on #portal-container::before { opacity: 1; }
     z-index: 10000;
     transition: opacity 0.2s var(--ease);
 }
-#sf-modal.overlay-hidden, #qr-modal.overlay-hidden, #ach-modal.overlay-hidden { opacity: 0; pointer-events: none; }
+#qr-modal.overlay-hidden, #ach-modal.overlay-hidden { opacity: 0; pointer-events: none; }
 .sf-modal-header {
     display: flex;
     align-items: center;
@@ -679,16 +755,6 @@ body.glow-on #portal-container::before { opacity: 1; }
     background: transparent;
     color: var(--muted);
 }
-#sf-modal-grid {
-    flex: 1;
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
-    gap: 12px;
-    padding: 16px;
-    overflow-y: auto;
-    align-content: start;
-}
-
 /* Battlegrounds */
 .slot-caption {
     width: 64px;
@@ -696,7 +762,7 @@ body.glow-on #portal-container::before { opacity: 1; }
     font-size: 10px;
     line-height: 1.2;
     text-align: center;
-    color: var(--faint);
+    color: var(--text);
 }
 #ach-body { flex: 1; overflow-y: auto; padding: 16px 16px calc(16px + var(--safe-bottom)); }
 .ach-count { margin: 0 0 8px; font-size: 15px; font-weight: 500; }

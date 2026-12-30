@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#0b0c0f">
     <title>VirtPort</title>
-    <link rel="stylesheet" href="css/app.css?v=16">
+    <link rel="stylesheet" href="css/app.css?v=17">
 </head>
 <body>
     <div id="loading-overlay">
@@ -23,14 +23,6 @@
             </button>
             <button id="reset-cancel-btn" class="action-btn ghost">Cancel</button>
         </div>
-    </div>
-
-    <div id="sf-modal" class="overlay-hidden">
-        <div class="sf-modal-header">
-            <div class="sf-modal-title">Choose a top</div>
-            <button class="sf-modal-close" aria-label="Close" onclick="document.getElementById('sf-modal').classList.add('overlay-hidden')"><i data-icon="x"></i></button>
-        </div>
-        <div id="sf-modal-grid"></div>
     </div>
 
     <div id="ach-modal" class="overlay-hidden" role="dialog" aria-label="Achievements">
@@ -64,26 +56,26 @@
     </div>
 
     <div id="portal-container">
-        <div id="portal-base"></div>
         <div id="slots-container">
-            <div class="slot-wrapper"><div class="slot" id="slot-0"><img id="slot-0-img" class="slot-img" style="display: none;"></div><button class="clear-btn" aria-label="Remove" onclick="clearSlot(0)"><i data-icon="x" data-size="12"></i></button></div>
-            <div class="slot-wrapper"><div class="slot" id="slot-1"><img id="slot-1-img" class="slot-img" style="display: none;"></div><button class="clear-btn" aria-label="Remove" onclick="clearSlot(1)"><i data-icon="x" data-size="12"></i></button></div>
-            <div class="slot-wrapper"><div class="slot" id="slot-2"><img id="slot-2-img" class="slot-img" style="display: none;"></div><button class="clear-btn" aria-label="Remove" onclick="clearSlot(2)"><i data-icon="x" data-size="12"></i></button></div>
-            <div class="slot-wrapper"><div class="slot" id="slot-3"><img id="slot-3-img" class="slot-img" style="display: none;"></div><button class="clear-btn" aria-label="Remove" onclick="clearSlot(3)"><i data-icon="x" data-size="12"></i></button></div>
-            <div class="slot-wrapper"><div class="slot" id="slot-4"><img id="slot-4-img" class="slot-img" style="display: none;"></div><button class="clear-btn" aria-label="Remove" onclick="clearSlot(4)"><i data-icon="x" data-size="12"></i></button></div>
-            <div class="slot-wrapper"><div class="slot" id="slot-5"><img id="slot-5-img" class="slot-img" style="display: none;"></div><button class="clear-btn" aria-label="Remove" onclick="clearSlot(5)"><i data-icon="x" data-size="12"></i></button></div>
-            <div class="slot-wrapper"><div class="slot" id="slot-6"><img id="slot-6-img" class="slot-img" style="display: none;"></div><button class="clear-btn" aria-label="Remove" onclick="clearSlot(6)"><i data-icon="x" data-size="12"></i></button></div>
-            <div class="slot-wrapper"><div class="slot" id="slot-7"><img id="slot-7-img" class="slot-img" style="display: none;"></div><button class="clear-btn" aria-label="Remove" onclick="clearSlot(7)"><i data-icon="x" data-size="12"></i></button></div>
+            <div id="portal-base"></div>
+            <div class="slot-wrapper"><div class="slot" id="slot-0" role="button" tabindex="0"><img id="slot-0-img" alt="" class="slot-img" style="display: none;"></div><button class="clear-btn" aria-label="Remove" onclick="changePortal(() => clearSlot(0))"><i data-icon="x" data-size="12"></i></button></div>
+            <div class="slot-wrapper"><div class="slot" id="slot-1" role="button" tabindex="0"><img id="slot-1-img" alt="" class="slot-img" style="display: none;"></div><button class="clear-btn" aria-label="Remove" onclick="changePortal(() => clearSlot(1))"><i data-icon="x" data-size="12"></i></button></div>
+            <div class="slot-wrapper"><div class="slot" id="slot-2" role="button" tabindex="0"><img id="slot-2-img" alt="" class="slot-img" style="display: none;"></div><button class="clear-btn" aria-label="Remove" onclick="changePortal(() => clearSlot(2))"><i data-icon="x" data-size="12"></i></button></div>
+            <div class="slot-wrapper"><div class="slot" id="slot-3" role="button" tabindex="0"><img id="slot-3-img" alt="" class="slot-img" style="display: none;"></div><button class="clear-btn" aria-label="Remove" onclick="changePortal(() => clearSlot(3))"><i data-icon="x" data-size="12"></i></button></div>
+            <div class="slot-wrapper"><div class="slot" id="slot-4" role="button" tabindex="0"><img id="slot-4-img" alt="" class="slot-img" style="display: none;"></div><button class="clear-btn" aria-label="Remove" onclick="changePortal(() => clearSlot(4))"><i data-icon="x" data-size="12"></i></button></div>
+            <div class="slot-wrapper"><div class="slot" id="slot-5" role="button" tabindex="0"><img id="slot-5-img" alt="" class="slot-img" style="display: none;"></div><button class="clear-btn" aria-label="Remove" onclick="changePortal(() => clearSlot(5))"><i data-icon="x" data-size="12"></i></button></div>
+            <div class="slot-wrapper"><div class="slot" id="slot-6" role="button" tabindex="0"><img id="slot-6-img" alt="" class="slot-img" style="display: none;"></div><button class="clear-btn" aria-label="Remove" onclick="changePortal(() => clearSlot(6))"><i data-icon="x" data-size="12"></i></button></div>
+            <div class="slot-wrapper"><div class="slot" id="slot-7" role="button" tabindex="0"><img id="slot-7-img" alt="" class="slot-img" style="display: none;"></div><button class="clear-btn" aria-label="Remove" onclick="changePortal(() => clearSlot(7))"><i data-icon="x" data-size="12"></i></button></div>
         </div>
     </div>
 
     <script src="cordova.js"></script>
-    <script src="js/icons.js?v=3"></script>
+    <script src="js/icons.js?v=4"></script>
     <script src="js/crypto-js.js"></script>
     <script src="js/decoder.js?v=4"></script>
     <script src="js/storage.js?v=5"></script>
     <script src="js/nfc-import.js?v=4"></script>
     <script src="js/nfc-portal.js?v=4"></script>
-    <script src="js/app.js?v=18"></script>
+    <script src="js/app.js?v=19"></script>
 </body>
 </html>

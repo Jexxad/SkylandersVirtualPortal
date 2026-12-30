@@ -6,6 +6,7 @@
         nfc: '<path d="M6 8.5a6 6 0 0 1 0 7"/><path d="M9.5 6a10 10 0 0 1 0 12"/><path d="M13 3.5a14 14 0 0 1 0 17"/>',
         exit: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l-5-5 5-5"/><path d="M5 12h11"/>',
         plus: '<path d="M12 5v14M5 12h14"/>',
+        place: '<path d="M12 3v11"/><path d="M8 10l4 4 4-4"/><path d="M6.5 14.5C4.4 15.2 3 16.2 3 17.3 3 19.3 7 21 12 21s9-1.7 9-3.7c0-1.1-1.4-2.1-3.5-2.8"/>',
         trash: '<path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>',
         reset: '<path d="M4 4v5h5"/><path d="M5.5 15a7 7 0 1 0 1.6-7.3L4 9"/>',
         swap: '<path d="M7 4L4 7l3 3"/><path d="M4 7h13"/><path d="M17 20l3-3-3-3"/><path d="M20 17H7"/>',

@@ -18,7 +18,8 @@ if (!deviceId) {
     localStorage.setItem('deviceId', deviceId);
 }
 
-let slots = Array.from({length: 8}, () => ({ file: null, syncInterval: null, isSyncing: false }));
+// top: the Swap Force top paired with the bottom in this slot
+let slots = Array.from({length: 8}, () => ({ file: null, name: '', top: null, syncInterval: null, isSyncing: false }));
 
 // slotOwners[slotIndex] = deviceId string ('' = free)
 let slotOwners = Array(8).fill('');
@@ -104,35 +105,6 @@ function magicMoment(file, name, slotIndex) {
 
 }
 
-// While a figure is on the portal, waves of its colour keep spreading from the middle of the portal.
-function updateRipples() {
-    const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const reach = window.innerHeight / 60; // ripple is 60px wide; reaches about the top of the screen
-    slots.forEach((s, i) => {
-        let ripple = document.getElementById('ripple-' + i);
-        const slotEl = document.getElementById('slot-' + i);
-        const color = !calm && i < activeSlotCount && s.file && slotEl && elementColor(s.file);
-        if (!color) return ripple && ripple.remove();
-        if (!ripple) {
-            ripple = document.createElement('div');
-            ripple.id = 'ripple-' + i;
-            ripple.className = 'slot-ripple';
-            document.body.appendChild(ripple);
-            // first wave lands as the summon moment ends
-            ripple.animate([
-                { transform: 'translate(-50%, -50%) scale(1)', opacity: 0.6, easing: 'ease-out' },
-                { transform: `translate(-50%, -50%) scale(${reach})`, opacity: 0, offset: 0.8 },
-                { transform: `translate(-50%, -50%) scale(${reach})`, opacity: 0 }
-            ], { duration: 3500, delay: 1600 + i * 700, iterations: Infinity, fill: 'backwards' }); // several figures take turns
-        }
-        const r = document.getElementById('portal-container').getBoundingClientRect();
-        ripple.style.setProperty('--c', color);
-        ripple.style.left = (r.left + r.width / 2) + 'px';
-        ripple.style.top = (r.top + r.height / 2) + 'px';
-    });
-}
-window.addEventListener('resize', updateRipples);
-
 function updateAmbient() {
     const filled = slots.filter((s) => s.file);
     const colors = [...new Set(filled.map((s) => elementColor(s.file)).filter(Boolean))];
@@ -140,6 +112,7 @@ function updateAmbient() {
         const el = document.getElementById('slot-' + i);
         if (!el) return;
         el.style.setProperty('--slot-glow', (s.file && elementColor(s.file)) || '');
+        el.setAttribute('aria-label', 'Portal spot ' + (i + 1) + ', ' + (s.file ? s.name : slotIsFree(i) ? 'empty' : 'used by another player'));
         let badge = el.querySelector('.slot-element');
         const element = s.file && elementOf(s.file);
         if (element && !badge) {
@@ -153,7 +126,6 @@ function updateAmbient() {
             if (element) badge.src = 'assets/elements/' + element + '.png';
         }
     });
-    updateRipples();
     const root = document.body;
     if (!filled.length) return root.classList.remove('glow-on');
     if (!colors.length) return; // only magic items etc.: keep the last colour
@@ -230,16 +202,8 @@ async function init() {
         clearTimeout(infoTimeout);
     }
 
-    const slotsContainer = document.getElementById('slots-container');
-    if (slotsContainer) {
-        slotsContainer.addEventListener('scroll', updateRipples, { passive: true });
-        if (window.ResizeObserver) new ResizeObserver(updateRipples).observe(document.getElementById('portal-container'));
-        slotsContainer.classList.toggle('single-slot', activeSlotCount === 1);
-    }
-    for (let i = 0; i < slots.length; i++) {
-        const wrapper = document.getElementById('slot-' + i)?.closest('.slot-wrapper');
-        if (wrapper) wrapper.style.display = i < activeSlotCount ? '' : 'none';
-    }
+    layoutPortal();
+    updateAmbient();
 
     // Game Map Tree is no longer needed because structures are identical!
     
@@ -262,8 +226,8 @@ async function init() {
         };
         if (window.NfcPortal) {
             NfcPortal.init({
-                summon,
-                clearSlot,
+                summon: (file, name, img) => changePortal(() => summon(file, name, img)),
+                clearSlot: (i) => changePortal(() => clearSlot(i)),
                 findSlot: (path) => slots.findIndex(s => s.file === path),
                 onLibraryChanged: NfcImport.onImported
             });
@@ -425,17 +389,9 @@ function renderGrid() {
             if (baseName.toLowerCase().includes(searchTerm)) {
                 // Prevent duplicates in search results
                 if (!rootTree.items.find(i => i.originalName === originalName && i.file === file)) {
-                    // Hide Tops from main view
-                    if (!originalName.endsWith(' Top')) {
-                        rootTree.items.push({ file, name: baseName, originalName, path });
-                    }
+                    rootTree.items.push({ file, name: baseName, originalName, path });
                 }
             }
-            return;
-        }
-
-        // Hide Swap Force Tops from the main grid view (they will be in the modal)
-        if (originalName.endsWith(' Top')) {
             return;
         }
 
@@ -654,16 +610,18 @@ function createCard(item) {
         actionsDiv.appendChild(resetBtn);
     }
 
-    if (isBottom) {
-        const swapBtn = document.createElement('button');
-        swapBtn.className = 'swap-btn action-pop';
-        swapBtn.innerHTML = Icons.svg('swap', 14);
-        swapBtn.setAttribute('aria-label', 'Choose top');
-        swapBtn.onclick = (e) => {
-            e.stopPropagation();
-            openTopModal(item, img.src);
-        };
-        card.appendChild(swapBtn);
+    // Tap version of dragging this card onto the portal
+    const placeBtn = document.createElement('button');
+    placeBtn.className = 'place-btn';
+    placeBtn.innerHTML = Icons.svg('place', 16);
+    placeBtn.setAttribute('aria-label', 'Place ' + item.name + ' on portal');
+    card.appendChild(placeBtn);
+
+    if (isSF) {
+        const part = document.createElement('div');
+        part.className = 'part-badge';
+        part.textContent = isTop ? 'Top' : 'Bottom';
+        card.appendChild(part);
     }
 
     card.appendChild(actionsDiv);
@@ -718,74 +676,22 @@ function createCard(item) {
 
     card.dataset.file = item.file; // Tag the card with the file path for real-time updates
     
-    if (isBottom) {
-        // Find matching default top
-        const defaultTopName = sfBaseName + ' Top';
-        card.onclick = () => {
-            const topFile = allFiles.find(f => getOriginalName(f.replace('.dump', '').replace(/\uFFFD/g, "'").trim()) === defaultTopName && !f.includes(' - '));
-            summonSwapForce(item.file, item.name, img.src, topFile, defaultTopName, img.src);
-        };
-    } else {
-        card.onclick = () => summon(item.file, item.name, img.src);
-    }
-    
+    card.item = { file: item.file, name: item.name };
+    markArmed(card);
     return card;
 }
 
-let currentBottomSelection = null;
-function openTopModal(bottomItem, bottomImgSrc) {
-    currentBottomSelection = { item: bottomItem, imgSrc: bottomImgSrc };
-    const modal = document.getElementById('sf-modal');
-    const grid = document.getElementById('sf-modal-grid');
-    grid.innerHTML = '';
-    
-    document.querySelector('.sf-modal-title').textContent = 'Top for ' + bottomItem.name;
-    
-    // Find all Tops
-    const tops = [];
-    allFiles.forEach(file => {
-        let normalizedFile = file.replace(/\\/g, '/');
-        let parts = normalizedFile.split('/');
-        let fileBaseName = parts.pop();
-        let name = fileBaseName.replace('.dump', '').replace(/\uFFFD/g, "'").trim();
-        let originalName = getOriginalName(name);
-        if (originalName.endsWith(' Top')) {
-            tops.push({ file, name, originalName, path: parts });
-        }
-    });
-    
-    const elementOrder = ['air', 'earth', 'fire', 'life', 'magic', 'tech', 'undead', 'water'];
-    
-    tops.sort((a, b) => {
-        const elemA = a.path[a.path.length - 1].toLowerCase();
-        const elemB = b.path[b.path.length - 1].toLowerCase();
-        let idxA = elementOrder.indexOf(elemA);
-        let idxB = elementOrder.indexOf(elemB);
-        if (idxA === -1) idxA = 99;
-        if (idxB === -1) idxB = 99;
-        
-        if (idxA !== idxB) return idxA - idxB;
-        return a.name.localeCompare(b.name);
-    }).forEach(topItem => {
-        const card = createCard(topItem);
-        // Override onclick to summon this top with the selected bottom
-        card.onclick = () => {
-            modal.classList.add('overlay-hidden');
-            const topImg = card.querySelector('img').src;
-            summonSwapForce(bottomItem.file, bottomItem.name, bottomImgSrc, topItem.file, topItem.name, topImg);
-        };
-        grid.appendChild(card);
-    });
-    
-    modal.classList.remove('overlay-hidden');
-}
+const slotOf = (file) => slots.findIndex((s) => s.file === file);
 
-async function summonSwapForce(bFile, bName, bImg, tFile, tName, tImg) {
-    await summon(bFile, bName, bImg);
+async function summonSwapForce(bFile, bName, bImg, tFile, tName, tImg, slot = -1) {
+    if (slotOf(bFile) === -1) await summon(bFile, bName, bImg, slot);
+    const b = slotOf(bFile);
+    if (b === -1) return; // the bottom could not be placed; summon() said why
     if (tFile && activeSlotCount > 1) {
         // small delay to ensure slot locking works smoothly
         await new Promise(r => setTimeout(r, 500));
-        await summon(tFile, tName, tImg);
+        await summon(tFile, tName, tImg, bgSwapperOn() ? BG_PARTNER[b] : -1);
+        if (slotOf(tFile) !== -1) slots[b].top = tFile;
     }
 }
 
@@ -819,11 +725,13 @@ function updateAllSlotLockUI() {
             slotEl.style.pointerEvents = '';
         }
     }
+    updateAmbient();
 }
 
+/** Returns whether the phone now has the emulator's copy. */
 async function forceManualSync(slotIndex) {
     const slot = slots[slotIndex];
-    if (!slot.file) return;
+    if (!slot.file) return true;
 
     while (slot.isSyncing) {
         await new Promise(r => setTimeout(r, 100));
@@ -836,12 +744,14 @@ async function forceManualSync(slotIndex) {
         if (res.ok) {
             const blob = await res.blob();
             await StorageManager.saveFromServer(slot.file, blob, true);
+            return true;
         }
     } catch (e) {
         console.error("Final sync error", e);
     } finally {
         slot.isSyncing = false;
     }
+    return false;
 }
 
 /** Same chip and figure: the first two blocks (UID, figure ID) match. */
@@ -857,7 +767,8 @@ document.addEventListener('resume', () => {
     slots.slice(0, activeSlotCount).forEach((slot, i) => { if (slot.file) forceManualSync(i); });
 });
 
-async function summon(file, name, imgSrc) {
+/** preferSlot: the spot the figure was dropped on; used when it is free. */
+async function summon(file, name, imgSrc, preferSlot = -1) {
     if (slots.slice(0, activeSlotCount).some(slot => slot.file === file)) {
         alert("This Skylander is already on the portal! Make a copy of it with + if you want to place two of the same.");
         return;
@@ -870,7 +781,9 @@ async function summon(file, name, imgSrc) {
     try {
         // Swapper Mode: slots 3 and 4 are only for Swap Force halves
         const pickCount = bgSwapperOn() && !swapHalf(file) ? 3 : activeSlotCount;
-        let targetSlot = activeSlotCount === 1 && slots[0].file ? 0 : bgPartnerSlot(file);
+        const preferOk = preferSlot >= 0 && preferSlot < pickCount && slotIsFree(preferSlot)
+            && !(bgSwapperOn() && preferSlot === 2 && swapHalf(file)); // the chest has no spot for the other half
+        let targetSlot = activeSlotCount === 1 && slots[0].file ? 0 : (preferOk ? preferSlot : bgPartnerSlot(file));
         if (targetSlot === -1) {
             for (let i = 0; i < pickCount; i++) {
                 // Skip slots that are locally in use OR owned by another player
@@ -994,7 +907,10 @@ async function summon(file, name, imgSrc) {
             slotOwners[targetSlot] = deviceId;
             updateAllSlotLockUI();
 
+            slots.forEach((s) => { if (s.top === file) s.top = null; });
             slots[targetSlot].file = file;
+            slots[targetSlot].name = name;
+            slots[targetSlot].top = null;
             slots[targetSlot].isSyncing = false;
 
             const slotEl = document.getElementById('slot-' + targetSlot);
@@ -1163,6 +1079,221 @@ async function disconnect() {
     window.location.href = 'index.html';
 }
 
+/* Portal layout: where each emulator slot sits on the drawn portal, as [x %, y px] */
+function layoutPortal() {
+    const row = (count, step, y) => Array.from({ length: count }, (_, i) => [50 + (i - (count - 1) / 2) * step, y]);
+    const n = activeSlotCount;
+    let spots;
+    if (bgSwapperOn()) spots = [[31, 74], [69, 74], [50, 24], [12, 74], [88, 74]];
+    else if (isBattlegrounds() && n === 3) spots = [[22, 62], [78, 62], [50, 40]];
+    else if (n === 1) spots = [[50, 38]];
+    else if (n <= 4) spots = row(n, 23, 62);
+    else spots = [...row(Math.floor(n / 2), 21, 20), ...row(Math.ceil(n / 2), 23, 110)];
+    const container = document.getElementById('slots-container');
+    container.classList.toggle('single-slot', n === 1);
+    container.classList.toggle('swapper', bgSwapperOn());
+    slots.forEach((_, i) => {
+        const wrapper = document.getElementById('slot-' + i).closest('.slot-wrapper');
+        wrapper.style.display = i < n ? '' : 'none';
+        if (!spots[i]) return;
+        wrapper.style.left = spots[i][0] + '%';
+        wrapper.style.top = spots[i][1] + 'px';
+    });
+}
+
+/* Placing figures: every drag ends in one of these, and so does its tap version */
+// One change at a time (drops, the x buttons, NFC), so two figures can't pick the same slot
+let portalQueue = Promise.resolve();
+
+function changePortal(action) {
+    const done = portalQueue.then(action);
+    portalQueue = done.catch((e) => console.error(e));
+    return done;
+}
+
+async function placeFigure(fig, slot) {
+    if (swapHalf(fig.file) !== 'Bottom') return summon(fig.file, fig.name, fig.img, slot);
+    // A bottom brings its own top along, unless that top is already in use
+    const topName = getOriginalName(fig.name).replace(' Bottom', ' Top');
+    const topFile = allFiles.find(f => getOriginalName(f.replace('.dump', '').replace(/\uFFFD/g, "'").trim()) === topName && !f.includes(' - '));
+    const topOnPortal = !!topFile && slotOf(topFile) !== -1;
+    await summonSwapForce(fig.file, fig.name, fig.img, topOnPortal ? null : topFile, topName, fig.img, slot);
+    const b = slotOf(fig.file);
+    if (b !== -1 && topOnPortal && !slots.some((s) => s.file && s.top === topFile)) slots[b].top = topFile;
+}
+
+async function pairSwapForce(top, bottom) {
+    const bottomSlot = slotOf(bottom.file);
+    const topSlot = slotOf(top.file);
+    let oldTopSlot = -1;
+    if (bottomSlot !== -1) {
+        const partner = bgSwapperOn() ? BG_PARTNER[bottomSlot] : undefined;
+        if (partner !== undefined && slots[partner].file) oldTopSlot = partner;
+        else if (slots[bottomSlot].top) oldTopSlot = slotOf(slots[bottomSlot].top);
+    }
+    if (topSlot !== -1 && topSlot === oldTopSlot) return showToast('These two are already paired');
+    const leaving = [oldTopSlot, topSlot].filter((i) => i !== -1);
+    // The new top may take the old one's slot and overwrite its copy there, so save first or don't pair
+    for (const i of leaving) {
+        if (!await forceManualSync(i)) return alert('Could not save ' + slots[i].name + ', so nothing was changed. Try again.');
+    }
+    for (const i of leaving) await clearSlot(i);
+    await summonSwapForce(bottom.file, bottom.name, bottom.img, top.file, top.name, top.img);
+}
+
+const isPair = (top, bottom) => activeSlotCount > 1 && swapHalf(top.file) === 'Top' && swapHalf(bottom.file) === 'Bottom';
+
+const cardFigure = (card) => ({ ...card.item, img: card.querySelector('.circle-img-container img').src, slot: -1 });
+const slotFigure = (i) => ({ file: slots[i].file, name: slots[i].name, img: document.getElementById('slot-' + i + '-img').src, slot: i });
+
+function slotAt(el) {
+    const slot = el.closest('.slot-wrapper')?.querySelector('.slot');
+    return slot ? Number(slot.id.slice(5)) : -1;
+}
+
+/** What letting go of fig over el does: { label, el, run }, or null for nothing. */
+function dropAction(fig, el) {
+    if (!el || el.closest('#loading-overlay, #nfc-overlay')) return null; // something covered the screen mid-drag
+    const onPortal = el.closest('#portal-container');
+    const slot = slotAt(el);
+    if (fig.slot !== -1 && !onPortal) {
+        return { label: 'Remove', el: null, run: async () => { if (slots[fig.slot].file === fig.file) await clearSlot(fig.slot); } };
+    }
+
+    const card = el.closest('.sky-card');
+    const under = card ? cardFigure(card) : (slot !== -1 && slots[slot].file ? slotFigure(slot) : null);
+    if (under && isPair(fig, under)) {
+        return { label: 'Pair', el: card || document.getElementById('slot-' + slot), run: () => pairSwapForce(fig, under) };
+    }
+    if (fig.slot !== -1 || !onPortal) return null;
+    return {
+        label: 'Place',
+        el: slot !== -1 && slotIsFree(slot) ? document.getElementById('slot-' + slot) : onPortal,
+        run: () => placeFigure(fig, slot)
+    };
+}
+
+/* Drag and drop. In the scrolling collection a touch has to hold still for a moment to
+   pick a figure up; on the portal, or with a mouse, it lifts as soon as it moves. */
+const DRAG_HOLD_MS = 200;
+const DRAG_SLOP = 8;
+let drag = null;
+
+function liftFigure() {
+    clearTimeout(drag.timer);
+    drag.ghost = document.createElement('div');
+    drag.ghost.className = 'drag-ghost';
+    drag.ghost.innerHTML = '<img alt=""><span></span>';
+    drag.ghost.querySelector('img').src = drag.fig.img;
+    document.body.appendChild(drag.ghost);
+    drag.source.classList.add('drag-source');
+    moveFigure();
+}
+
+function moveFigure() {
+    drag.ghost.style.transform = `translate(${drag.x}px, ${drag.y}px)`;
+    const action = dropAction(drag.fig, document.elementFromPoint(drag.x, drag.y));
+    drag.ghost.querySelector('span').textContent = action ? action.label : '';
+    if (drag.over !== (action && action.el)) {
+        drag.over?.classList.remove('drop-target');
+        drag.over = action && action.el;
+        drag.over?.classList.add('drop-target');
+    }
+}
+
+function endDrag() {
+    if (!drag) return;
+    clearTimeout(drag.timer);
+    drag.ghost?.remove();
+    drag.over?.classList.remove('drop-target');
+    drag.source.classList.remove('drag-source');
+    drag = null;
+}
+
+document.addEventListener('pointerdown', (e) => {
+    if (drag) return endDrag(); // a second finger calls the drag off
+    if (!e.isPrimary || e.button !== 0 || e.target.closest('button')) return;
+    const card = e.target.closest('.sky-card');
+    const slot = slotAt(e.target);
+    if (!card && (slot === -1 || !slots[slot].file)) return;
+    drag = {
+        id: e.pointerId,
+        fig: card ? cardFigure(card) : slotFigure(slot),
+        source: card || document.getElementById('slot-' + slot),
+        x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY,
+        needsHold: !!card && e.pointerType !== 'mouse',
+        ghost: null, over: null
+    };
+    if (drag.needsHold) drag.timer = setTimeout(liftFigure, DRAG_HOLD_MS);
+});
+
+document.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    drag.x = e.clientX;
+    drag.y = e.clientY;
+    if (drag.ghost) return moveFigure();
+    if (Math.hypot(drag.x - drag.startX, drag.y - drag.startY) < DRAG_SLOP) return;
+    if (drag.needsHold) endDrag(); // moved before the hold: it's a scroll
+    else liftFigure();
+});
+
+document.addEventListener('pointerup', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const action = drag.ghost && dropAction(drag.fig, document.elementFromPoint(e.clientX, e.clientY));
+    endDrag();
+    if (action) changePortal(action.run);
+});
+document.addEventListener('pointercancel', endDrag);
+
+// Once a figure is lifted, the browser must not turn the same touch into a scroll or a long-press menu
+document.addEventListener('touchmove', (e) => { if (drag && drag.ghost) e.preventDefault(); }, { passive: false });
+document.addEventListener('contextmenu', (e) => { if (e.target.closest('.sky-card, .slot')) e.preventDefault(); });
+document.addEventListener('dragstart', (e) => e.preventDefault());
+
+/* Tap version. A top is armed first, then goes to the bottom or portal spot tapped next. */
+let armedTop = null;
+
+function armTop(fig) {
+    armedTop = fig;
+    document.querySelectorAll('.sky-card').forEach(markArmed);
+}
+
+function markArmed(card) {
+    const armed = !!armedTop && armedTop.file === card.item.file;
+    card.classList.toggle('armed', armed);
+    if (swapHalf(card.item.file) === 'Top') card.querySelector('.place-btn').setAttribute('aria-pressed', String(armed));
+}
+
+document.addEventListener('keydown', (e) => {
+    if ((e.key !== 'Enter' && e.key !== ' ') || !e.target.matches('.slot')) return;
+    e.preventDefault();
+    e.target.click();
+});
+
+document.addEventListener('click', (e) => {
+    const card = e.target.closest('.sky-card');
+    const onPortal = e.target.closest('#slots-container');
+    const button = e.target.closest('button');
+    if ((!card && !onPortal) || (button && !button.matches('.place-btn'))) return;
+
+    if (armedTop) {
+        const top = armedTop;
+        if (card && card.item.file === top.file) return armTop(null);
+        const action = allFiles.includes(top.file) && dropAction({ ...top, slot: -1 }, e.target);
+        if (!action && !button) return showToast('Tap a bottom half, or a spot on the portal');
+        armTop(null);
+        if (action) return changePortal(action.run);
+    }
+    if (!card) return;
+    if (!button) return showToast('Hold a figure, then drag it onto the portal');
+    const fig = cardFigure(card);
+    if (swapHalf(fig.file) === 'Top' && activeSlotCount > 1) {
+        armTop(fig);
+        return showToast('Now tap a bottom half, or a spot on the portal');
+    }
+    changePortal(() => placeFigure(fig, -1));
+});
+
 /* Reset Overlay Logic */
 let resetTimeout = null;
 let resetInterval = null;
@@ -1307,6 +1438,8 @@ function bgPartnerSlot(file) {
     return -1;
 }
 
+const BG_PARTNER = { 0: 3, 1: 4, 3: 0, 4: 1 };
+
 const BG_CAPTIONS = ['1', '2', 'Chest', '1 · other half', '2 · other half'];
 
 function setupBattlegrounds() {
@@ -1339,10 +1472,7 @@ async function toggleSwapperMode() {
     bgSwapperMode = turningOn;
     localStorage.setItem('bgSwapperMode', turningOn ? '1' : '0');
     activeSlotCount = turningOn ? serverInfo.swapperSlotCount : serverInfo.slotCount;
-    for (let i = 0; i < slots.length; i++) {
-        const wrapper = document.getElementById('slot-' + i)?.closest('.slot-wrapper');
-        if (wrapper) wrapper.style.display = i < activeSlotCount ? '' : 'none';
-    }
+    layoutPortal();
     document.getElementById('bg-swapper-btn').setAttribute('aria-pressed', String(turningOn));
     updateAllSlotLockUI();
     updateAmbient();
@@ -1350,6 +1480,7 @@ async function toggleSwapperMode() {
 }
 
 function showToast(text) {
+    if ([...document.querySelectorAll('.toast')].some((t) => t.textContent === text)) return;
     const el = document.createElement('div');
     el.className = 'toast';
     el.setAttribute('role', 'status');
