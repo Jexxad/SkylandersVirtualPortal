@@ -835,7 +835,7 @@ async function forceManualSync(slotIndex) {
         const res = await fetch(API_BASE + '/download?slot=' + slotIndex);
         if (res.ok) {
             const blob = await res.blob();
-            await StorageManager.saveFromServer(slot.file, blob);
+            await StorageManager.saveFromServer(slot.file, blob, true);
         }
     } catch (e) {
         console.error("Final sync error", e);
@@ -843,6 +843,19 @@ async function forceManualSync(slotIndex) {
         slot.isSyncing = false;
     }
 }
+
+/** Same chip and figure: the first two blocks (UID, figure ID) match. */
+async function sameFigure(a, b) {
+    if (a.size !== 1024 || b.size !== 1024) return false;
+    const x = new Uint8Array(await a.slice(0, 32).arrayBuffer());
+    const y = new Uint8Array(await b.slice(0, 32).arrayBuffer());
+    return x.every((v, i) => v === y[i]);
+}
+
+// Android pauses timers while the phone is locked; catch up as soon as the app is back.
+document.addEventListener('resume', () => {
+    slots.slice(0, activeSlotCount).forEach((slot, i) => { if (slot.file) forceManualSync(i); });
+});
 
 async function summon(file, name, imgSrc) {
     if (slots.slice(0, activeSlotCount).some(slot => slot.file === file)) {
@@ -882,7 +895,26 @@ async function summon(file, name, imgSrc) {
             await forceManualSync(targetSlot);
         }
 
-        const blob = await StorageManager.getFileBlob(file);
+        let blob = await StorageManager.getFileBlob(file);
+
+        // If this figure was left on this emulator, its copy there may hold saves the phone missed.
+        // shortcut: matches by chip ID + figure ID, so a same-character copy another phone later put
+        // in that slot would also match; store a per-phone tag in the dump if that turns up.
+        const pc = StorageManager.pcSlotOf(file);
+        if (pc && pc.ip === serverIp && (!slotOwners[pc.slot] || slotOwners[pc.slot] === deviceId)) {
+            try {
+                const r = await fetch(API_BASE + '/download?slot=' + pc.slot, { cache: 'no-store' });
+                if (r.ok) {
+                    const pcBlob = await r.blob();
+                    if (await sameFigure(pcBlob, blob)) {
+                        blob = pcBlob;
+                        await StorageManager.saveFromServer(file, pcBlob, true);
+                    }
+                }
+            } catch (e) {
+                console.warn('Could not check the emulator copy', e);
+            }
+        }
 
         // --- ATOMIC CLAIM: prenota lo slot prima di scrivere il file ---
         // Tenta il claim dello slot scelto; se 409, scala al prossimo libero
@@ -992,6 +1024,8 @@ async function summon(file, name, imgSrc) {
             slotImg.src = imgSrc;
             slotImg.style.display = 'block';
 
+            StorageManager.markPcSlot(file, serverIp, targetSlot);
+
             slots[targetSlot].syncInterval = setInterval(async () => {
                 const slot = slots[targetSlot];
                 if (!slot.file || slot.isSyncing) return;
@@ -1000,7 +1034,7 @@ async function summon(file, name, imgSrc) {
                     const r = await fetch(API_BASE + '/download?slot=' + targetSlot, { cache: 'no-store' });
                     if (r.ok) {
                         const b = await r.blob();
-                        await StorageManager.saveFromServer(slot.file, b);
+                        await StorageManager.saveFromServer(slot.file, b, true);
                         // NFC Portal: write new progress to the real figure if it's on the phone
                         if (window.NfcPortal) NfcPortal.onSlotSynced(slot.file, b);
                         // Decode Stats or Villain

@@ -111,7 +111,30 @@ const StorageManager = {
         return await res.blob();
     },
 
-    async saveFromServer(fileName, blob) {
+    // Which PC slot each figure was last summoned to, per emulator IP, so the next summon
+    // can pick up saves the phone missed (screen off, app closed) instead of overwriting them.
+    pcSlots() {
+        try { return JSON.parse(localStorage.getItem('vpPcSlots')) || {}; } catch (e) { return {}; }
+    },
+    pcSlotOf(fileName) {
+        return this.pcSlots()[fileName] || null;
+    },
+    markPcSlot(fileName, ip, slot) {
+        const all = this.pcSlots();
+        for (const f in all) if (all[f].ip === ip && all[f].slot === slot) delete all[f];
+        all[fileName] = { ip, slot };
+        localStorage.setItem('vpPcSlots', JSON.stringify(all));
+    },
+    clearPcSlot(fileName) {
+        const all = this.pcSlots();
+        if (!(fileName in all)) return;
+        delete all[fileName];
+        localStorage.setItem('vpPcSlots', JSON.stringify(all));
+    },
+
+    /** fromPc: the blob is the emulator's copy. Any other write makes the phone copy the newest. */
+    async saveFromServer(fileName, blob, fromPc = false) {
+        if (!fromPc) this.clearPcSlot(fileName);
         const dirEntry = await this.resolveDir(cordova.file.dataDirectory);
         await this.writeFile(dirEntry, fileName, blob);
         if (!this.localFiles.includes(fileName)) {
@@ -123,6 +146,7 @@ const StorageManager = {
     },
 
     async resetFile(fileName) {
+        this.clearPcSlot(fileName);
         // Deleting from dataDirectory restores the base file from assets
         if (this.localFiles.includes(fileName)) {
             await new Promise((resolve, reject) => {
@@ -162,6 +186,7 @@ const StorageManager = {
     },
 
     async deleteClone(fileName) {
+        this.clearPcSlot(fileName);
         if (this.localFiles.includes(fileName)) {
             await new Promise((resolve, reject) => {
                 const url = cordova.file.dataDirectory + encodeURIComponent(this.encodePath(fileName));
