@@ -184,6 +184,7 @@ jobs:
         run: |
           cp "$GITHUB_WORKSPACE/Source/Azahar/virtport_server.cpp" "$GITHUB_WORKSPACE/Source/Azahar/virtport_server.h" src/citra_qt/
           git apply "$GITHUB_WORKSPACE/Source/Azahar/integration.patch"
+          git apply "$GITHUB_WORKSPACE/Source/Azahar/two_slots.patch"
 
       - uses: azahar-emu/msvc-dev-cmd@v1
 

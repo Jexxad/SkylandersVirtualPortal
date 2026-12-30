@@ -8,7 +8,8 @@
 class VirtPortTcpServer;
 
 /// Lets the VirtPort phone app put figures on the Skylanders 3DS portal over Wi-Fi (port 5678),
-/// with the same HTTP protocol as the Cemu, Dolphin and RPCS3 bridges. The 3DS portal has one slot.
+/// with the same HTTP protocol as the Cemu, Dolphin and RPCS3 bridges.
+/// The two slots hold a Swap Force figure, or one or two others.
 class VirtPortServer final : public QObject {
     Q_OBJECT
 

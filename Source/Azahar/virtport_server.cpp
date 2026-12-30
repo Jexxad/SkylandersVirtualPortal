@@ -1,6 +1,8 @@
 // Licensed under GPLv2 or any later version (part of Azahar)
 // Refer to the license.txt file included.
 
+#include <array>
+
 #include <QDateTime>
 #include <QDebug>
 #include <QDir>
@@ -18,7 +20,8 @@
 
 namespace {
 constexpr quint16 kVirtPortPort = 5678;
-constexpr int kSlotCount = 1; // the 3DS portal holds one figure
+// Two, so a Swap Force figure fits: its top and its bottom each take a slot
+constexpr int kSlotCount = static_cast<int>(Service::IR::SkylandersPortalFigure::kSlots);
 constexpr int kFigureSize = 0x400;
 
 QByteArray HttpResponse(const QByteArray& body, const QByteArray& content_type = "text/plain",
@@ -67,8 +70,8 @@ bool ReadRequest(QTcpSocket* socket, QByteArray& request) {
     return true;
 }
 
-Service::IR::SkylandersPortalFigure& Figure() {
-    return Service::IR::SkylandersPortalFigure::Instance();
+Service::IR::SkylandersPortalFigure& Figure(int slot) {
+    return Service::IR::SkylandersPortalFigure::Instance(static_cast<std::size_t>(slot));
 }
 } // namespace
 
@@ -79,38 +82,39 @@ public:
     }
 
 private:
-    // A phone that stops sending heartbeats for 10 seconds loses its figure, like the Cemu bridge.
-    void ExpireClaim() {
-        if (owner.isEmpty() ||
-            QDateTime::currentSecsSinceEpoch() - heartbeats.value(owner) <= 10)
-            return;
-        if (OurFigureIsOn())
-            Figure().Remove();
-        heartbeats.remove(owner);
-        owner.clear();
+    // A phone that stops sending heartbeats for 10 seconds loses its figures, like the Cemu bridge.
+    void ExpireClaims() {
+        const qint64 now = QDateTime::currentSecsSinceEpoch();
+        for (int slot = 0; slot < kSlotCount; ++slot) {
+            if (owners[slot].isEmpty() || now - heartbeats.value(owners[slot]) <= 10)
+                continue;
+            if (OurFigureIsOn(slot))
+                Figure(slot).Remove();
+            owners[slot].clear();
+        }
     }
 
-    bool CanUseSlot(const QString& device_id) const {
-        return owner.isEmpty() || owner == device_id || device_id.isEmpty();
+    bool CanUseSlot(int slot, const QString& device_id) const {
+        return owners[slot].isEmpty() || owners[slot] == device_id || device_id.isEmpty();
     }
 
-    void Claim(const QString& device_id) {
+    void Claim(int slot, const QString& device_id) {
         if (device_id.isEmpty())
             return;
-        owner = device_id;
+        owners[slot] = device_id;
         heartbeats[device_id] = QDateTime::currentSecsSinceEpoch();
     }
 
-    static QString DumpPath() {
+    static QString DumpPath(int slot) {
         const QString dir =
             QDir(QString::fromStdString(FileUtil::GetUserPath(FileUtil::UserPath::UserDir)))
                 .filePath(QStringLiteral("Skylanders/VirtPort"));
         QDir().mkpath(dir);
-        return QDir(dir).filePath(QStringLiteral("Slot0.dump"));
+        return QDir(dir).filePath(QStringLiteral("Slot%1.dump").arg(slot));
     }
 
-    static bool OurFigureIsOn() {
-        return Figure().Present() && Figure().Path() == DumpPath().toStdString();
+    static bool OurFigureIsOn(int slot) {
+        return Figure(slot).Present() && Figure(slot).Path() == DumpPath(slot).toStdString();
     }
 
     void Accept() {
@@ -141,7 +145,7 @@ private:
         bool valid_slot = false;
         const int slot = query.queryItemValue(QStringLiteral("slot")).toInt(&valid_slot);
         valid_slot = valid_slot && slot >= 0 && slot < kSlotCount;
-        ExpireClaim();
+        ExpireClaims();
 
         if (method == "OPTIONS") {
             socket->write(HttpResponse(""));
@@ -149,37 +153,44 @@ private:
             socket->write(HttpResponse("PONG"));
         } else if (path == QLatin1String("/info")) {
             socket->write(HttpResponse(
-                "{\"emulator\":\"Azahar\",\"portal\":\"skylanders-3ds\",\"slotCount\":1}",
+                "{\"emulator\":\"Azahar\",\"portal\":\"skylanders-3ds\",\"slotCount\":" +
+                    QByteArray::number(kSlotCount) + "}",
                 "application/json"));
         } else if (path == QLatin1String("/heartbeat")) {
             if (!device_id.isEmpty())
                 heartbeats[device_id] = QDateTime::currentSecsSinceEpoch();
             socket->write(HttpResponse("OK"));
         } else if (path == QLatin1String("/slots")) {
-            socket->write(HttpResponse("{\"slots\":[{\"slot\":0,\"owner\":\"" + owner.toUtf8() +
-                                           "\"}]}",
-                                       "application/json"));
+            QByteArray body = "{\"slots\":[";
+            for (int i = 0; i < kSlotCount; ++i) {
+                if (i > 0)
+                    body += ",";
+                body += "{\"slot\":" + QByteArray::number(i) + ",\"owner\":\"" + owners[i].toUtf8() +
+                        "\"}";
+            }
+            body += "]}";
+            socket->write(HttpResponse(body, "application/json"));
         } else if (path == QLatin1String("/claim") && method == "GET") {
             if (!valid_slot || device_id.isEmpty())
                 socket->write(HttpResponse("Invalid parameters", "text/plain", "400 Bad Request"));
-            else if (!CanUseSlot(device_id))
+            else if (!CanUseSlot(slot, device_id))
                 socket->write(
                     HttpResponse("Slot occupied by another device", "text/plain", "409 Conflict"));
             else {
-                Claim(device_id);
+                Claim(slot, device_id);
                 socket->write(HttpResponse("CLAIMED"));
             }
         } else if (path == QLatin1String("/download")) {
             if (!valid_slot) {
                 socket->write(HttpResponse("Invalid slot", "text/plain", "400 Bad Request"));
-            } else if (OurFigureIsOn()) {
+            } else if (OurFigureIsOn(slot)) {
                 // Azahar keeps what the game writes in memory, so that is the up-to-date figure.
-                const auto data = Figure().Data();
+                const auto data = Figure(slot).Data();
                 socket->write(HttpResponse(
                     QByteArray(reinterpret_cast<const char*>(data.data()), kFigureSize),
                     "application/octet-stream"));
             } else {
-                QFile file(DumpPath());
+                QFile file(DumpPath(slot));
                 if (file.open(QIODevice::ReadOnly))
                     socket->write(HttpResponse(file.readAll(), "application/octet-stream"));
                 else
@@ -190,18 +201,18 @@ private:
             const QByteArray body = request.mid(header_pos + 4);
             if (!valid_slot || header_pos < 0)
                 socket->write(HttpResponse("Invalid slot", "text/plain", "400 Bad Request"));
-            else if (!CanUseSlot(device_id))
+            else if (!CanUseSlot(slot, device_id))
                 socket->write(
                     HttpResponse("Slot owned by another device", "text/plain", "409 Conflict"));
             else if (body.size() != kFigureSize)
                 socket->write(
                     HttpResponse("Invalid Skylander file", "text/plain", "400 Bad Request"));
             else {
-                QFile file(DumpPath());
+                QFile file(DumpPath(slot));
                 if (file.open(QIODevice::WriteOnly | QIODevice::Truncate) &&
                     file.write(body) == kFigureSize) {
                     file.close();
-                    Claim(device_id);
+                    Claim(slot, device_id);
                     socket->write(HttpResponse("OK"));
                 } else {
                     socket->write(HttpResponse("Failed to write file", "text/plain",
@@ -211,25 +222,25 @@ private:
         } else if (path == QLatin1String("/") && cmd == QLatin1String("SUMMON")) {
             if (!valid_slot)
                 socket->write(HttpResponse("Invalid slot", "text/plain", "400 Bad Request"));
-            else if (!CanUseSlot(device_id))
+            else if (!CanUseSlot(slot, device_id))
                 socket->write(
                     HttpResponse("Slot owned by another device", "text/plain", "409 Conflict"));
-            else if (!Figure().Place(DumpPath().toStdString()))
+            else if (!Figure(slot).Place(DumpPath(slot).toStdString()))
                 socket->write(HttpResponse("File not found", "text/plain", "404 Not Found"));
             else {
-                Claim(device_id);
+                Claim(slot, device_id);
                 socket->write(HttpResponse("SUMMON OK"));
             }
         } else if (path == QLatin1String("/") && cmd == QLatin1String("CLEAR")) {
             if (!valid_slot)
                 socket->write(HttpResponse("Invalid slot", "text/plain", "400 Bad Request"));
-            else if (!CanUseSlot(device_id))
+            else if (!CanUseSlot(slot, device_id))
                 socket->write(
                     HttpResponse("Slot owned by another device", "text/plain", "409 Conflict"));
             else {
-                if (OurFigureIsOn())
-                    Figure().Remove();
-                owner.clear();
+                if (OurFigureIsOn(slot))
+                    Figure(slot).Remove();
+                owners[slot].clear();
                 socket->write(HttpResponse("CLEAR OK"));
             }
         } else {
@@ -240,7 +251,7 @@ private:
         socket->disconnectFromHost();
     }
 
-    QString owner;
+    std::array<QString, kSlotCount> owners;
     QHash<QString, qint64> heartbeats;
 };
 

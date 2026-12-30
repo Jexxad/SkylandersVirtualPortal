@@ -63,7 +63,7 @@ To copy a figure without playing, tap "Import a real figure" on the start screen
 Every emulator runs the same small HTTP server on port `5678`, and the app uses these endpoints:
 
 - `/ping` finds emulators on the network (the answer is `PONG`).
-- `/info` names the emulator and its slot count, for example `{"emulator":"Azahar","portal":"skylanders-3ds","slotCount":1}`.
+- `/info` names the emulator and its slot count, for example `{"emulator":"Azahar","portal":"skylanders-3ds","slotCount":2}`.
 - `/upload` and `/download` send a figure to a slot and fetch its updated save.
 - `/?cmd=SUMMON` and `/?cmd=CLEAR` place or remove a figure.
 - `/heartbeat`, `/claim` and `/slots` track which phone owns which slot. A figure comes off when its phone has been quiet for 10 seconds.

@@ -1,0 +1,217 @@
+diff --git a/src/core/hle/service/ir/skylanders_portal.cpp b/src/core/hle/service/ir/skylanders_portal.cpp
+index 0a25865..8f8182e 100644
+--- a/src/core/hle/service/ir/skylanders_portal.cpp
++++ b/src/core/hle/service/ir/skylanders_portal.cpp
+@@ -43,9 +43,9 @@ constexpr int kAddedReports = 8;
+ 
+ } // namespace
+ 
+-SkylandersPortalFigure& SkylandersPortalFigure::Instance() {
+-    static SkylandersPortalFigure figure;
+-    return figure;
++SkylandersPortalFigure& SkylandersPortalFigure::Instance(std::size_t slot) {
++    static std::array<SkylandersPortalFigure, kSlots> figures;
++    return figures.at(slot);
+ }
+ 
+ bool SkylandersPortalFigure::Place(const std::string& file) {
+@@ -177,10 +177,10 @@ void SkylandersPortal::OnConnect() {
+     // Each connection starts over: the game activates the portal again, which announces the
+     // figure as just put on.
+     reads = 0;
+-    seen_generation = figure.Generation();
+     active = false;
+-    lifting = false;
+-    state = 0;
++    for (std::size_t i = 0; i < slot_states.size(); ++i) {
++        slot_states[i] = {.seen_generation = SkylandersPortalFigure::Instance(i).Generation()};
++    }
+     LOG_INFO(Service_IR, "Skylanders portal: connected");
+ }
+ 
+@@ -251,41 +251,43 @@ bool SkylandersPortal::ReplyFromTable(std::span<const u8> data) {
+     return false;
+ }
+ 
+-// Slot 0's status bits for this report. A figure placed or lifted in the frontend meanwhile: the
++// A slot's status bits for this report. A figure placed or lifted in the frontend meanwhile: the
+ // one there before is reported as lifted once, then the new one as just put on (as a real portal
+ // and skylanders-portal's SoftwarePortal do).
+-u8 SkylandersPortal::SlotState() {
+-    const SkylandersPortalFigure& figure = SkylandersPortalFigure::Instance();
++u8 SkylandersPortal::SlotState(std::size_t index) {
++    const SkylandersPortalFigure& figure = SkylandersPortalFigure::Instance(index);
++    Slot& slot = slot_states[index];
+     const u32 generation = figure.Generation();
+-    if (generation != seen_generation) {
+-        seen_generation = generation;
+-        reads = 0;
++    if (generation != slot.seen_generation) {
++        slot.seen_generation = generation;
++        if (index == 0) {
++            reads = 0;
++        }
+         if (active) {
+-            lifting = state != 0;
+-            state = figure.Present() ? 3 : 0;
+-            added_reports = kAddedReports;
++            slot.lifting = slot.state != 0;
++            slot.state = figure.Present() ? 3 : 0;
++            slot.added_reports = kAddedReports;
+         }
+     }
+     if (!active) {
+         return 0;
+     }
+-    if (lifting) {
+-        lifting = false;
++    if (slot.lifting) {
++        slot.lifting = false;
+         return 2;
+     }
+-    const u8 now = state;
+-    if (state == 3 && --added_reports <= 0) {
+-        state = 1;
++    const u8 now = slot.state;
++    if (slot.state == 3 && --slot.added_reports <= 0) {
++        slot.state = 1;
+     }
+     return now;
+ }
+ 
+-// As skylanders-portal's SoftwarePortal answers a console game, the figure on slot 0.
++// As skylanders-portal's SoftwarePortal answers a console game.
+ void SkylandersPortal::Answer(std::span<const u8> command) {
+     if (command.empty()) {
+         return;
+     }
+-    SkylandersPortalFigure& figure = SkylandersPortalFigure::Instance();
+     switch (command[0]) {
+     case 'R': // ready: a Trap Team portal, as the USB ones answer
+         Reply({0x52, 0x02, 0x1b});
+@@ -293,21 +295,24 @@ void SkylandersPortal::Answer(std::span<const u8> command) {
+     case 'A': { // activate (argument != 0) or deactivate
+         const u8 argument = command.size() > 1 ? command[1] : 0;
+         const bool activate = argument != 0;
+-        if (activate && !active && figure.Present()) {
+-            state = 3; // reported as just put on when the portal turns on
+-            added_reports = kAddedReports;
+-        } else if (!activate) {
+-            state = 0; // the figure stays, it just isn't reported
++        for (std::size_t i = 0; i < slot_states.size(); ++i) {
++            const SkylandersPortalFigure& figure = SkylandersPortalFigure::Instance(i);
++            if (activate && !active && figure.Present()) {
++                slot_states[i].state = 3; // reported as just put on when the portal turns on
++                slot_states[i].added_reports = kAddedReports;
++            } else if (!activate) {
++                slot_states[i].state = 0; // the figure stays, it just isn't reported
++            }
++            slot_states[i].seen_generation = figure.Generation();
++            slot_states[i].lifting = false;
+         }
+         active = activate;
+-        seen_generation = figure.Generation();
+-        lifting = false;
+         Reply({0x41, argument, 0xff, 0x77});
+         break;
+     }
+     case 'S': { // status: two bits a slot, a counter, whether the portal is on
+-        const u8 slot0 = SlotState();
+-        Reply({0x53, slot0, 0, 0, 0, counter++, static_cast<u8>(active ? 1 : 0)});
++        const u8 states = static_cast<u8>(SlotState(0) | SlotState(1) << 2);
++        Reply({0x53, states, 0, 0, 0, counter++, static_cast<u8>(active ? 1 : 0)});
+         break;
+     }
+     case 'Q': { // read a block: 51, 0x10 | slot when there is a figure, the block, 16 bytes
+@@ -315,11 +320,13 @@ void SkylandersPortal::Answer(std::span<const u8> command) {
+         const u8 block = command.size() > 2 ? command[2] : 0;
+         std::vector<u8> out{0x51, slot, block};
+         out.resize(3 + 16);
+-        if (slot == 0 && figure.Present() && block < 64) {
+-            const std::array<u8, 1024> data = figure.Data();
++        if (slot < slot_states.size() && SkylandersPortalFigure::Instance(slot).Present() && block < 64) {
++            const std::array<u8, 1024> data = SkylandersPortalFigure::Instance(slot).Data();
+             out[1] |= 0x10;
+             std::copy_n(data.begin() + block * 16, 16, out.begin() + 3);
+-            ++reads;
++            if (slot == 0) {
++                ++reads;
++            }
+         }
+         Reply(out);
+         break;
+@@ -328,10 +335,11 @@ void SkylandersPortal::Answer(std::span<const u8> command) {
+         const u8 slot = command.size() > 1 ? static_cast<u8>(command[1] & 0x0f) : 0;
+         const u8 block = command.size() > 2 ? command[2] : 0;
+         std::vector<u8> out{0x57, slot, block};
+-        if (slot == 0 && figure.Present() && block < 64 && command.size() >= 3 + 16) {
++        if (slot < slot_states.size() && SkylandersPortalFigure::Instance(slot).Present() && block < 64 &&
++            command.size() >= 3 + 16) {
+             out[1] |= 0x10;
+-            figure.WriteBlock(block, command.subspan(3, 16));
+-            LOG_INFO(Service_IR, "Skylanders portal: the game wrote block {}", block);
++            SkylandersPortalFigure::Instance(slot).WriteBlock(block, command.subspan(3, 16));
++            LOG_INFO(Service_IR, "Skylanders portal: the game wrote block {} of slot {}", block, slot);
+         }
+         Reply(out);
+         break;
+diff --git a/src/core/hle/service/ir/skylanders_portal.h b/src/core/hle/service/ir/skylanders_portal.h
+index b352e31..060f953 100644
+--- a/src/core/hle/service/ir/skylanders_portal.h
++++ b/src/core/hle/service/ir/skylanders_portal.h
+@@ -15,12 +15,14 @@
+ 
+ namespace Service::IR {
+ 
+-/// The figure on the Skylanders portal (slot 0), shared by the frontend (Skylanders > Place
++/// A figure on the Skylanders portal, one for each slot: a Swap Force figure is two, its top and
++/// its bottom. The frontend's menu uses slot 0. Shared by the frontend (Skylanders > Place
+ /// figure...) and the portal device. The file is read once and never written: what the game
+ /// writes stays in memory.
+ class SkylandersPortalFigure {
+ public:
+-    static SkylandersPortalFigure& Instance();
++    static constexpr std::size_t kSlots = 2;
++    static SkylandersPortalFigure& Instance(std::size_t slot = 0);
+ 
+     /// Reads a 1024-byte figure file and puts it on the portal; the one there before is lifted.
+     bool Place(const std::string& path);
+@@ -44,7 +46,7 @@ private:
+ /// The Skylanders 3DS Portal of Power, which talks to the game over infrared once AutoConnection
+ /// connected it. Every packet from the game is the portal light's colour (r g b) and then a
+ /// console portal command (R, A, C, S, Q, W); the device answers like skylanders-portal's
+-/// SoftwarePortal, with the figure SkylandersPortalFigure holds on slot 0. For scripted runs
++/// SoftwarePortal, with the figures SkylandersPortalFigure holds. For scripted runs
+ /// SKYLANDERS_PORTAL_FIGURE names figure files (paths separated by ';'): the first goes on at the
+ /// first connection, and after the game has read one and reconnects, the next.
+ /// SKYLANDERS_PORTAL_SCRIPT times toys for scripted runs: "<seconds>:lift" or "<seconds>:place
+@@ -68,7 +70,14 @@ private:
+     void Answer(std::span<const u8> command);
+     void Reply(const std::vector<u8>& reply);
+     bool Logged() const;
+-    u8 SlotState();
++    u8 SlotState(std::size_t slot);
++
++    struct Slot {
++        u32 seen_generation = 0; // SkylandersPortalFigure's, as last reported
++        bool lifting = false;    // the next status says the old figure is being lifted
++        u8 state = 0;            // status bits: 0 empty, 1 on, 2 lifted, 3 just put on
++        int added_reports = 0;   // status reports still to say "just put on"
++    };
+ 
+     u32 received_packets = 0;
+     bool active = false;
+@@ -76,11 +85,8 @@ private:
+     bool list_loaded = false;
+     std::vector<std::string> list;  // SKYLANDERS_PORTAL_FIGURE, in order
+     size_t current = 0;             // the list's figure on the portal
+-    int reads = 0;                  // blocks the game has read since the figure went on
+-    u32 seen_generation = 0;        // SkylandersPortalFigure's, as last reported
+-    bool lifting = false;           // the next status says the old figure is being lifted
+-    u8 state = 0;                   // slot 0's status bits: 0 empty, 1 on, 2 lifted, 3 just put on
+-    int added_reports = 0;          // status reports still to say "just put on"
++    int reads = 0;                  // blocks the game has read since slot 0's figure went on
++    std::array<Slot, SkylandersPortalFigure::kSlots> slot_states;
+     bool script_loaded = false;
+     std::vector<std::pair<double, std::string>> script;  // SKYLANDERS_PORTAL_SCRIPT: (seconds, action)
+     size_t script_next = 0;                              // the first action not done yet

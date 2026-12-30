@@ -213,7 +213,7 @@ async function init() {
         };
         if (window.NfcPortal) {
             NfcPortal.init({
-                summon: (file, name, img) => changePortal(() => summon(file, name, img)),
+                summon: (file, name, img) => changePortal(async () => { if (await make3dsRoom({ file, name }, -1)) await summon(file, name, img); }),
                 clearSlot: (i) => changePortal(() => clearSlot(i)),
                 findSlot: (path) => slots.findIndex(s => s.file === path),
                 onLibraryChanged: NfcImport.onImported
@@ -1113,6 +1113,7 @@ function changePortal(action) {
 }
 
 async function placeFigure(fig, slot) {
+    if (!await make3dsRoom(fig, slot)) return;
     if (swapHalf(fig.file) !== 'Bottom') return summon(fig.file, fig.name, fig.img, slot);
     // A bottom brings its own top along, unless that top is already in use
     const topName = getOriginalName(fig.name).replace(' Bottom', ' Top');
@@ -1121,6 +1122,26 @@ async function placeFigure(fig, slot) {
     await summonSwapForce(fig.file, fig.name, fig.img, topOnPortal ? null : topFile, topName, fig.img, slot);
     const b = slotOf(fig.file);
     if (b !== -1 && topOnPortal && !slots.some((s) => s.file && s.top === topFile)) slots[b].top = topFile;
+}
+
+/** The 3DS portal's two spots hold one Swap Force figure, so a new figure replaces what is there,
+    unless it was dropped on the free spot. A top never replaces anything by itself.
+    False when something there could not be saved, so nothing may change. */
+async function make3dsRoom(fig, slot) {
+    if (serverInfo.portal !== 'skylanders-3ds' || activeSlotCount !== 2) return true;
+    const half = swapHalf(fig.file);
+    if (half === 'Top' || slotOf(fig.file) !== -1) return true;
+    if (!half && slot !== -1 && slotIsFree(slot)) return true;
+    const ownTop = (s) => half && swapHalf(s.file) === 'Top' && s.name.replace(' Top', ' Bottom') === fig.name;
+    const leaving = [0, 1].filter((i) => slots[i].file && !ownTop(slots[i]));
+    for (const i of leaving) {
+        if (!await forceManualSync(i)) {
+            alert('Could not save ' + slots[i].name + ', so nothing was changed. Try again.');
+            return false;
+        }
+    }
+    for (const i of leaving) await clearSlot(i);
+    return true;
 }
 
 async function pairSwapForce(top, bottom) {
