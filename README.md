@@ -17,7 +17,7 @@ You don't need a real portal or any figures, because the app comes with the whol
    | PS3 | [RPCS3_virtport_windows_x64.7z](https://github.com/Jexxad/SkylandersVirtualPortal/releases/latest/download/RPCS3_virtport_windows_x64.7z) (open with 7-Zip) | `rpcs3.exe` |
    | 3DS | [Azahar_virtport_windows_x64.zip](https://github.com/Jexxad/SkylandersVirtualPortal/releases/latest/download/Azahar_virtport_windows_x64.zip) | `azahar.exe` |
    | Android (Battlegrounds) | Nothing here. You build the game from your own copy, see [Source/Battlegrounds](Source/Battlegrounds/) | the game, on a tablet |
-   | Android (Lost Islands) | Nothing here either, see [Source/LostIslands](Source/LostIslands/) | the game, on a tablet |
+   | Android (Lost Islands, Cloud Patrol) | Nothing here either, see [Source/LostIslands](Source/LostIslands/) and [Source/CloudPatrol](Source/CloudPatrol/) | the game, on a tablet |
 
 2. On the PC, extract the emulator, run it and start a Skylanders game. If Windows asks about network access, click Allow.
 3. Install `VirtPort.apk` on the phone. Android may ask you to allow installs from unknown sources.
@@ -36,9 +36,9 @@ The Dolphin, RPCS3 and Azahar builds are newer and haven't been tested with ever
 
 The Battlegrounds mobile game can run again thanks to the [Battlegrounds revival](https://github.com/ilikeskylandersidk/Skylanders-Battlegrounds-Revival). [Source/Battlegrounds](Source/Battlegrounds/) puts a VirtPort portal inside it, so a tablet runs the game and the phones are the portal, with no PC needed while you play. It can also build the game as a single APK with its data inside, which installs with a tap. The app gets two extras for this game: Swapper Mode for Swap Force halves, and an achievements screen.
 
-## Lost Islands
+## Lost Islands and Cloud Patrol
 
-Lost Islands can link figures again. The script in [Source/LostIslands](Source/LostIslands/) puts a VirtPort portal inside GooglyBlox's offline build of the game, and the app shows the game's achievements.
+Both games can link figures again. The scripts in [Source/LostIslands](Source/LostIslands/) and [Source/CloudPatrol](Source/CloudPatrol/) turn your own copy (for Lost Islands, GooglyBlox's offline build) into one offline APK with the portal inside, and the app shows each game's achievements.
 
 ## Using real figures
 
@@ -62,7 +62,7 @@ To copy a figure without playing, tap "Import a real figure" on the start screen
 | `Source/Cemu/` | Cemu's source with the Wi-Fi bridge added. |
 | `Source/Dolphin/`, `Source/RPCS3/`, `Source/Azahar/` | Each emulator's bridge, plus a patch that hooks it in. |
 | `Source/Battlegrounds/` | The portal inside the Battlegrounds revival, and the one-APK build. |
-| `Source/LostIslands/` | The portal inside Lost Islands, and the script that builds its APK. |
+| `Source/LostIslands/`, `Source/CloudPatrol/` | The portal inside each game, and the script that builds its APK. |
 
 ### The Wi-Fi bridge
 
