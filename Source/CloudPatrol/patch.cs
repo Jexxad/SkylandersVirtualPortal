@@ -115,9 +115,20 @@ Rewrite(Method("TitleController", "TryShowActivateAd")).Emit(OpCodes.Ret);
         {
             MethodDefinition x => il.Create(op, x),
             FieldDefinition x => il.Create(op, x),
+            MethodReference x => il.Create(op, x),
             _ => il.Create(op),
         });
-        if (name == "set_step") { Add(OpCodes.Ldarg_0); Add(OpCodes.Call, save); }
+        if (name == "set_step")
+        {
+            Add(OpCodes.Ldarg_0); Add(OpCodes.Call, save);
+            // an earned one goes to disk now: PlayerPrefs are otherwise only written when the game is left normally
+            var after = il.Create(OpCodes.Nop);
+            Add(OpCodes.Ldarg_0); Add(OpCodes.Ldfld, F("_step"));
+            Add(OpCodes.Ldarg_0); Add(OpCodes.Ldfld, F("stepCount"));
+            il.InsertBefore(ret, il.Create(OpCodes.Blt, after));
+            Add(OpCodes.Call, Used("System.Void UnityEngine.PlayerPrefs::Save()"));
+            il.InsertBefore(ret, after);
+        }
         Add(OpCodes.Ldarg_0); Add(OpCodes.Ldfld, F("id"));
         Add(OpCodes.Ldarg_0); Add(OpCodes.Ldfld, F("_step"));
         Add(OpCodes.Ldarg_0); Add(OpCodes.Ldfld, F("stepCount"));

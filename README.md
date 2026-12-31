@@ -38,7 +38,23 @@ The Battlegrounds mobile game can run again thanks to the [Battlegrounds revival
 
 ## Lost Islands and Cloud Patrol
 
-Both games can link figures again. The scripts in [Source/LostIslands](Source/LostIslands/) and [Source/CloudPatrol](Source/CloudPatrol/) turn your own copy (for Lost Islands, GooglyBlox's offline build) into one offline APK with the portal inside, and the app shows each game's achievements.
+Both games can link figures again, with no PC and no Activision server. The tablet runs the game, your phone is the portal, and the app shows the game's achievements.
+
+You build the game's APK once, from your own copy:
+
+| Game | What you need | Script |
+|---|---|---|
+| Lost Islands 2.0.2 | GooglyBlox's offline APK | [Source/LostIslands](Source/LostIslands/) |
+| Cloud Patrol 1.9.6 | The game's APK and its OBB file | [Source/CloudPatrol](Source/CloudPatrol/) |
+
+Install it on the tablet, start the game, then open VirtPort on a phone on the same Wi-Fi.
+
+- **Lost Islands:** the portal unlocks at kingdom level 2. Open the Skylanders screen in the game and place a figure in VirtPort. The app only finds the game once your island is on screen.
+- **Cloud Patrol:** open Collection, pick a Skylander or Magic Item, tap the crown button and then the portal button, and place that same toy in VirtPort. It takes characters from Spyro's Adventure and Giants.
+
+The game's typed toy codes don't work any more, because only Activision's server could check them. If another copy of the game is installed, Android may ask you to uninstall it first, which deletes its save.
+
+Lost Islands has been played on a real tablet. Cloud Patrol has only been tested on an Android 9 emulator so far.
 
 ## Using real figures
 

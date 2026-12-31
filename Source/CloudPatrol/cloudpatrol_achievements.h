@@ -3,7 +3,7 @@
  * these say what its code checks. Each entry: id, id again, then the rest of its JSON object. */
 static const struct { const char *id, *android_id, *json; } ach_defs[] = {
     {"buySkylander", "buySkylander", "\"id\":\"buySkylander\",\"title\":\"The First of Many\",\"total\":1,\"description\":\"Unlock a Skylander.\",\"group\":\"Collection\""},
-    {"buyMagic", "buyMagic", "\"id\":\"buyMagic\",\"title\":\"Ready to Rock N Roll\",\"total\":1,\"description\":\"Unlock a Magic Item.\",\"group\":\"Collection\""},
+    {"buyMagic", "buyMagic", "\"id\":\"buyMagic\",\"title\":\"Ready to Rock N Roll\",\"total\":1,\"description\":\"Unlock a Magic Item with gems.\",\"group\":\"Collection\""},
     {"buyAll", "buyAll", "\"id\":\"buyAll\",\"title\":\"The Collector\",\"total\":1,\"description\":\"Unlock a Skylander of every element.\",\"group\":\"Collection\""},
     {"bountyElements", "bountyElements", "\"id\":\"bountyElements\",\"title\":\"Face the Elements\",\"total\":8,\"description\":\"Complete a goal with a Skylander of every element.\",\"group\":\"Goals\""},
     {"bountySmall", "bountySmall", "\"id\":\"bountySmall\",\"title\":\"Amateur\",\"total\":10,\"description\":\"Complete 10 goals.\",\"group\":\"Goals\""},
