@@ -25,7 +25,11 @@
         trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5v1a3 3 0 0 0 3 3M16 6h3v1a3 3 0 0 1-3 3"/><path d="M12 13v4M8 20h8M10 17h4"/>'
     };
 
-    const images = { battlegrounds: 'assets/logos/battlegrounds.png' };   // the game's own app icon
+    const images = {                    // the games' own app icons
+        battlegrounds: 'assets/logos/battlegrounds.png',
+        lostislands: 'assets/logos/lostislands.png',
+        cloudpatrol: 'assets/logos/cloudpatrol.png'
+    };
 
     window.Icons = {
         svg(name, size) {

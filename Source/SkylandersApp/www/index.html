@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#141415">
     <title>VirtPort</title>
-    <link rel="stylesheet" href="css/app.css?v=18">
+    <link rel="stylesheet" href="css/app.css?v=19">
 </head>
 <body>
     <div class="startup-container">
@@ -40,7 +40,7 @@
 
 
     <script src="cordova.js"></script>
-    <script src="js/icons.js?v=5"></script>
+    <script src="js/icons.js?v=6"></script>
     <script src="js/crypto-js.js"></script>
     <script src="js/decoder.js"></script>
     <script src="js/pako.min.js"></script>
@@ -87,6 +87,9 @@
                     } else if (info.emulator === 'Battlegrounds') {
                         emulatorName = 'Battlegrounds (Mobile)';
                         iconName = 'battlegrounds';
+                    } else if (info.game === 'lostislands' || info.game === 'cloudpatrol') {
+                        emulatorName = info.emulator + ' (Mobile)';
+                        iconName = info.game;
                     } else if (typeof info.emulator === 'string' && info.emulator.trim()) {
                         emulatorName = info.emulator.trim();
                     }
@@ -103,7 +106,7 @@
             
             const btn = document.createElement('button');
             btn.className = 'server-card';
-            btn.innerHTML = Icons.svg(iconName, iconName === 'battlegrounds' ? 28 : 20) + '<span class="server-ip"></span>' + Icons.svg('chevron', 18);
+            btn.innerHTML = Icons.svg(iconName, iconName === 'monitor' ? 20 : 28) + '<span class="server-ip"></span>' + Icons.svg('chevron', 18);
             btn.querySelector('.server-ip').textContent = emulatorName + ' · ' + ip;
             btn.onclick = () => connectToServer(ip);
             serverList.appendChild(btn);

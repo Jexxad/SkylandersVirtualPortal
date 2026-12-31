@@ -16,10 +16,15 @@
  * The game's thread (the portal reports, through vp_pump_*) and VP_WORKERS HTTP
  * threads, each answering its own requests so one slow phone can't stall the
  * others. They share the slots under vp_lock. */
-#include "achievements_table.h"
+/* Another game's bridge sets VP_INFO (its /info), VP_SLOTS and VP_ACHIEVEMENTS (its table) before including this. */
+#ifndef VP_INFO
+#define VP_INFO "{\"emulator\":\"Battlegrounds\",\"portal\":\"skylanders-mobile\",\"slotCount\":3,\"swapperSlotCount\":5}"
+#define VP_SLOTS 5
+#define VP_ACHIEVEMENTS "achievements_table.h"
+#endif
+#include VP_ACHIEVEMENTS
 
 #define VP_PORT 5678
-#define VP_SLOTS 5
 #define VP_FIG 1024
 #define VP_DEVICES 8
 #define VP_ID 40
@@ -342,7 +347,7 @@ static void handle(int c, struct vp_work *w)
     if (streq(m, "OPTIONS")) { text(c, 200, ""); return; }
     if (streq(path, "/ping")) { text(c, 200, "PONG"); return; }
     if (streq(path, "/info")) {
-        static const char info[] = "{\"emulator\":\"Battlegrounds\",\"portal\":\"skylanders-mobile\",\"slotCount\":3,\"swapperSlotCount\":5}";
+        static const char info[] = VP_INFO;
         respond(c, 200, "application/json", (const u8 *)info, sizeof info - 1);
         return;
     }

@@ -7,6 +7,8 @@ const API_BASE = 'http://' + serverIp + ':5678';
 let activeSlotCount = 8;
 let serverInfo = {}; // GET /info
 const isBattlegrounds = () => serverInfo.emulator === 'Battlegrounds';
+// The mobile game this phone is a portal for (its icon name), or null for an emulator
+const mobileGame = () => isBattlegrounds() ? 'battlegrounds' : ['lostislands', 'cloudpatrol'].find(g => g === serverInfo.game) || null;
 // Battlegrounds Swapper Mode: slots 3 and 4 hold the other half of the Swap Force figure in slot 0 / 1
 let bgSwapperMode = localStorage.getItem('bgSwapperMode') === '1';
 const bgSwapperOn = () => isBattlegrounds() && activeSlotCount > 3;
@@ -93,7 +95,7 @@ function magicMoment(file, name, slotIndex) {
         { transform: 'translateY(8px)', opacity: 0 },
         { transform: 'translateY(0)', opacity: 1, offset: 0.3 },
         { transform: 'translateY(0)', opacity: 1, offset: 0.74 },
-        { opacity: 0 }
+        { transform: 'translateY(0)', opacity: 0 }    // WebView 83 and older refuse a keyframe that leaves a property out
     ], { duration: total, delay: 150, easing: ease, fill: 'both' });
 
 }
@@ -307,6 +309,7 @@ async function init() {
         }
     }
 
+    if (mobileGame()) setupMobileGame();
     if (isBattlegrounds()) setupBattlegrounds();
 
     // Hide overlay
@@ -1443,11 +1446,19 @@ const BG_PARTNER = { 0: 3, 1: 4, 3: 0, 4: 1 };
 
 const BG_CAPTIONS = ['1', '2', 'Chest', 'Half of 1', 'Half of 2'];
 
-function setupBattlegrounds() {
-    document.body.classList.add('battlegrounds');
+function setupMobileGame() {
+    document.body.classList.add('mobile-game');
     document.getElementById('breadcrumb-container').classList.add('has-badge');
-    document.getElementById('bg-badge').style.display = '';
+    const badge = document.getElementById('game-badge');
+    badge.innerHTML = Icons.svg(mobileGame(), 14);
+    badge.append(serverInfo.emulator);
+    badge.style.display = '';
     document.getElementById('bg-trophy-btn').style.display = '';
+    pollAchievements();
+    setInterval(pollAchievements, 15000);
+}
+
+function setupBattlegrounds() {
     const swapperBtn = document.getElementById('bg-swapper-btn');
     if (Number.isInteger(serverInfo.swapperSlotCount) && serverInfo.swapperSlotCount > 3) swapperBtn.style.display = '';
     swapperBtn.setAttribute('aria-pressed', String(bgSwapperOn()));
@@ -1459,8 +1470,6 @@ function setupBattlegrounds() {
         caption.textContent = text;
         wrapper.insertBefore(caption, wrapper.querySelector('.slot-stats'));
     });
-    pollAchievements();
-    setInterval(pollAchievements, 15000);
 }
 
 async function toggleSwapperMode() {
@@ -1528,6 +1537,15 @@ function renderAchievements(list) {
         groups[group].forEach(a => {
             const pct = Math.max(0, Math.min(100, Number(a.pct) || 0));
             const item = div('ach-item' + (a.done ? ' done' : ''));
+            if (!isBattlegrounds()) {       // its bridge has no icons to match
+                const icon = document.createElement('img');
+                icon.className = 'ach-icon';
+                icon.alt = '';
+                icon.src = 'assets/achievements/' + mobileGame() + '/' + encodeURIComponent(a.id) + '.png';
+                icon.onerror = () => { icon.remove(); item.classList.remove('has-icon'); };
+                item.classList.add('has-icon');
+                item.appendChild(icon);
+            }
             item.appendChild(div('ach-title', a.title));
             item.appendChild(div('ach-desc', a.description));
             const bar = div('ach-bar');
@@ -1555,7 +1573,7 @@ async function refreshAchievements() {
         body.innerHTML = '';
         const msg = document.createElement('p');
         msg.className = 'ach-error';
-        msg.textContent = 'Could not load achievements from the Battlegrounds Manager. Retrying…';
+        msg.textContent = 'Could not load achievements from the game. Retrying…';
         body.appendChild(msg);
     }
 }

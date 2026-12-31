@@ -156,7 +156,7 @@ input { font: inherit; -webkit-user-select: text; user-select: text; }
     align-items: center;
 }
 #breadcrumb-container.has-badge { flex-direction: column; align-items: flex-start; justify-content: center; }
-#bg-badge {
+#game-badge {
     display: inline-flex;
     align-items: center;
     gap: 4px;
@@ -167,11 +167,11 @@ input { font: inherit; -webkit-user-select: text; user-select: text; }
     white-space: nowrap;
     overflow: hidden;
 }
-/* Battlegrounds has two more buttons, so its search folds down to the icon until it is used */
-body.battlegrounds #search-bar { width: 40px; padding: 0; }
-body.battlegrounds #search-bar:not(:focus)::placeholder { color: transparent; }
-body.battlegrounds .search-wrap .icon { left: 12px; }
-body.battlegrounds #search-bar:focus, body.battlegrounds #search-bar:not(:placeholder-shown) { width: 128px; padding: 0 12px 0 36px; }
+/* The mobile games have more buttons, so their search folds down to the icon until it is used */
+body.mobile-game #search-bar { width: 40px; padding: 0; }
+body.mobile-game #search-bar:not(:focus)::placeholder { color: transparent; }
+body.mobile-game .search-wrap .icon { left: 12px; }
+body.mobile-game #search-bar:focus, body.mobile-game #search-bar:not(:placeholder-shown) { width: 128px; padding: 0 12px 0 36px; }
 #breadcrumb {
     font-size: 17px;
     font-weight: 500;
@@ -705,6 +705,10 @@ body.battlegrounds #search-bar:focus, body.battlegrounds #search-bar:not(:placeh
     border: 1px solid var(--border);
     background: var(--surface);
 }
+/* The game's own art, dimmed until the achievement is earned */
+.ach-item.has-icon { position: relative; min-height: 80px; padding-left: 80px; }
+.ach-icon { position: absolute; left: 12px; top: 12px; width: 56px; height: 56px; object-fit: contain; border-radius: 8px; filter: grayscale(1); opacity: 0.4; }
+.ach-item.done .ach-icon { filter: none; opacity: 1; }
 .ach-item.done { border-color: rgba(231, 184, 74, 0.35); }
 .ach-title { font-size: 15px; font-weight: 500; }
 .ach-desc { margin-top: 2px; font-size: 13px; color: var(--muted); line-height: 1.4; }
